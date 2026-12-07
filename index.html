@@ -382,11 +382,11 @@ function exportCSV(p){let rows=db[p];if(!rows.length)return alert('No records to
 
 // Accounting module: locally persisted double-entry journal and derived operational postings.
 const ACCOUNT_LIST=[
-['1000','Cash on hand','Asset'],['1010','Bank / M-Pesa','Asset'],['1100','Trade receivables','Asset'],['1200','Egg and poultry inventory','Asset'],['1300','Equipment and incubators','Asset'],['1400','Prepaid expenses','Asset'],
+['1000','Cash on hand','Asset'],['1010','Bank / M-Pesa','Asset'],['1100','Trade receivables','Asset'],['1200','Egg and poultry inventory','Asset'],['1210','Biological assets: live birds','Asset'],['1300','Equipment and incubators','Asset'],['1310','Accumulated depreciation: equipment','Asset'],['1400','Prepaid expenses','Asset'],
 ['2000','Trade payables','Liability'],['2100','Investor principal payable','Liability'],['2110','Investor interest payable','Liability'],['2200','Other loans','Liability'],
 ['3000','Owner capital','Equity'],['3100','Owner drawings','Equity'],
-['4000','Poultry and egg sales','Income'],['4100','Other operating income','Income'],
-['5000','Cost of poultry sold','Expense'],['5100','Feed and supplies','Expense'],['5200','Medication','Expense'],['5300','Transport','Expense'],['5400','Labour','Expense'],['5500','Utilities','Expense'],['5600','Rent','Expense'],['5700','Other operating expense','Expense'],['5800','Investor interest expense','Expense']];
+['4000','Poultry and egg sales','Income'],['4100','Other operating income','Income'],['4200','Biological asset fair-value movement','Income'],
+['5000','Cost of poultry sold','Expense'],['5100','Feed and supplies','Expense'],['5200','Medication','Expense'],['5300','Transport','Expense'],['5400','Labour','Expense'],['5500','Utilities','Expense'],['5600','Rent','Expense'],['5700','Other operating expense','Expense'],['5800','Investor interest expense','Expense'],['5900','Depreciation: equipment','Expense'],['5910','Biological asset cost-model write-down','Expense']];
 if(!db.journals)db.journals=[];if(!db.payables)db.payables=[];if(!db.accountSettings)db.accountSettings={};
 const acctMap=Object.fromEntries(ACCOUNT_LIST.map(a=>[a[0],a]));
 function jline(date,source,description,dr,cr,amount,reference=''){amount=Number(amount)||0;return amount>0?{date,source,description,dr,cr,amount,reference}:null}
@@ -1620,6 +1620,7 @@ if (currentDay >= 8 && currentDay <= 14) {
 </script>
 <!-- END TECHNESTUS AUTOMATIC DOCUMENT PRINTING -->
 
+<script src="./ifrs-smes.js"></script>
 <script>init();</script>
 </body>
 </html>
