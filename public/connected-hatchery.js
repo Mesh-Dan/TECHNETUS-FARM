@@ -60,7 +60,6 @@ function hatchPage(main){
  const day=localToday(),all=db.hatches;
  const filtered=filterId&&eggFind(filterId);
  const rows=(filtered?all.filter(h=>String(h.eggBatchId??'')===String(filterId)||(!h.eggBatchId&&tag(h.batch)===tag(filtered.batch))):all);
- main.insertAdjacentHTML('beforeend',capacityPanel());
  if(filtered)main.insertAdjacentHTML('beforeend',`<div class="note">Showing settings for ${esc(filtered.batch)}. ${btn(0,'clear','Show all settings')}</div>`);
  const data=[...rows].reverse().map(h=>{
    const e=h.eggBatchId?eggFind(h.eggBatchId):null;
@@ -100,12 +99,8 @@ function openHatch(h,preferred){
  const form=document.querySelector('#linkedHatchForm'), elements=id=>form.querySelector('#'+id), problem=elements('hhProblem');
  const get=id=>elements(id).value;
  const hint=()=>{
-   const egg=eggFind(get('hhEgg')),m=machineFind(get('hhMachine')),set=get('hhSet');
-   let msg=egg?`${fmt(Math.max(0,num(egg.quantity)-allSet(egg,h?.id)))} eggs available from ${egg.batch} for this setting.`:'Choose the egg batch you received.';
-   if(m&&capacity(m)!==null){
-     const used=occupancy(m,activeRows().filter(r=>r.id!==h?.id));
-     msg+=` ${m.name}: ${fmt(used)} eggs currently recorded in other settings; ${fmt(Math.max(0,capacity(m)-used))} spaces left before this setting.`;
-   }
+   const egg=eggFind(get('hhEgg')),set=get('hhSet');
+   const msg=egg?`${fmt(Math.max(0,num(egg.quantity)-allSet(egg,h?.id)))} eggs available from ${egg.batch} for this setting.`:'Choose the egg batch you received.';
    elements('hhAvailable').textContent=msg;
    elements('hhDates').textContent=dateOK(set)?`Day 18 transfer: ${add(set,18)} · Expected hatch: ${add(set,21)}`:'';
  };
@@ -211,7 +206,7 @@ render=function(){
    nav();(page==='eggs'?eggPage:hatchPage)(main);controller(main);return;
  }
  const result=previous();
- if(['incubators','dashboard'].includes(page)&&canView('incubators')&&canView('hatches')){
+ if(page==='incubators'&&canView('incubators')&&canView('hatches')){
    main.querySelector('.head')?.insertAdjacentHTML('afterend',capacityPanel());
  }
  return result;
