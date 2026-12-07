@@ -259,32 +259,120 @@ async function changePassword() {
   }
 }
 
-function usersPage(element) {
-  if (userProfile?.role !== "super_admin") {
-    element.textContent = "Access denied.";
-    return;
+const STAFF_GROUPS = [
+  ['farm','Farm operations'],['sales','Sales and customers'],
+  ['accounting','Accounting and expenses'],['investors','Investors and repayments']
+];
+function canManageStaff() { return !!sessionUser && userProfile?.role === 'super_admin' && userProfile?.active === true; }
+
+async function submitStaffAction(body) {
+  if (!canManageStaff()) throw new Error('Only the Super Admin can manage staff.');
+  const {data,error} = await supabaseClient.auth.getSession();
+  if (error || !data?.session?.access_token) throw new Error('Sign in again before managing staff.');
+  const cfg = window.TECHNESTUS_CONFIG;
+  const res = await fetch(new URL('/functions/v1/manage-users', cfg.supabaseUrl), {
+    method:'POST',
+    headers:{ Authorization:'Bearer '+data.session.access_token, apikey:cfg.supabaseKey, 'Content-Type':'application/json' },
+    body:JSON.stringify(body)
+  });
+  let result;
+  try { result = await res.json(); } catch { throw new Error('Supabase did not return a response for this request.'); }
+  if (!res.ok || !result || result.error || !(result.created === true || result.updated === true))
+    throw new Error(result?.error || result?.message || 'Supabase did not confirm this change.');
+  return result;
+}
+
+function staffPermissionFields(perms={}) {
+  return STAFF_GROUPS.map(([k,label])=>`<div class="field"><strong>${label}</strong>
+    <label><input style="width:auto" type="checkbox" name="${k}_read" ${perms?.[k]?.read===true?'checked':''}> View</label>
+    <label><input style="width:auto" type="checkbox" name="${k}_write" ${perms?.[k]?.write===true?'checked':''}> Edit</label></div>`).join('');
+}
+function readStaffPermissions(form) {
+  return Object.fromEntries(STAFF_GROUPS.map(([k])=>{
+    const write = form.elements[k+'_write'].checked;
+    return [k,{read:write||form.elements[k+'_read'].checked,write}];
+  }));
+}
+function wireStaffControls(form, controls) {
+  for (const [key] of STAFF_GROUPS) {
+    const read = form.elements[key+'_read'], write = form.elements[key+'_write'];
+    write.addEventListener('change',()=>{if(write.checked)read.checked=true;});
+    read.addEventListener('change',()=>{if(!read.checked)write.checked=false;});
+    controls.push(read,write);
   }
+}
+function usersPage(element) {
+  if (!canManageStaff()) { element.textContent = 'Access denied.'; return; }
+  element.innerHTML = `<div class="head"><div><h2>Users &amp; Permissions</h2>
+      <p class="muted">Only the Super Admin can add staff or change access.</p></div></div>
+    <div class="panel"><h3>Create employee login</h3>
+      <p>Give each person their own login. Share the temporary password privately and ask them to set their own using Change password. No email is sent automatically.</p>
+      <form id="staffCreate" autocomplete="off"><div class="fields">
+        <div class="field"><label for="staffName">Full name</label><input id="staffName" name="full_name" maxlength="120" required></div>
+        <div class="field"><label for="staffEmail">Email</label><input id="staffEmail" name="email" type="email" maxlength="254" required></div>
+        <div class="field"><label for="staffPassword">Temporary password (at least 12 characters)</label><input id="staffPassword" name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></div>
+        ${staffPermissionFields()}
+      </div><div class="toolbar"><button type="submit">Create employee</button></div>
+      <p role="status" id="staffCreateStatus"></p></form>
+    </div><div class="panel"><h3>Existing employee access</h3>
+      <p>View and Edit apply to farm records. All active ERP users can use team chat. Only administrators can post announcements.</p>
+      <div id="staffList" aria-live="polite">Loading employees…</div></div>`;
+  const form = element.querySelector('#staffCreate');
+  wireStaffControls(form,[]);
+  const status = element.querySelector('#staffCreateStatus');
+  const list = element.querySelector('#staffList');
+  const callerId = sessionUser.id;
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if (!canManageStaff() || sessionUser.id!==callerId || form.dataset.busy) return;
+    const button = form.querySelector('button[type=submit]');
+    const body = {action:'create',role:'employee',full_name:form.elements.full_name.value.trim(),email:form.elements.email.value.trim(),password:form.elements.password.value,permissions:readStaffPermissions(form)};
+    if (!body.full_name || !body.email || body.password.length<12) { status.textContent='Enter a name, email and temporary password of at least 12 characters.'; return; }
+    form.dataset.busy='yes'; button.disabled=true; status.textContent='Creating employee…';
+    try {
+      await submitStaffAction(body);
+      form.reset();
+      status.textContent='Employee account created. Have them sign in with their email and temporary password.';
+      if (canManageStaff() && sessionUser.id===callerId && element.contains(list)) await listStaffAccounts(list,callerId);
+    } catch(err) { status.textContent=String(err.message||'Could not create the employee.'); }
+    finally { body.password=''; form.elements.password.value=''; delete form.dataset.busy; button.disabled=false; }
+  });
+  void listStaffAccounts(list,callerId);
+}
 
-  element.innerHTML = `
-    <div class="head">
-      <h2>Users & Permissions</h2>
-    </div>
-
-    <div class="panel">
-      <h3>Employee Management</h3>
-
-      <p>
-        Super Admin access is active.
-      </p>
-
-      <p>
-        Secure employee account creation requires
-        a deployed Supabase Edge Function.
-        Do not create employee accounts directly
-        using the public browser key.
-      </p>
-    </div>
-  `;
+async function listStaffAccounts(list,callerId) {
+  try {
+    const {data,error} = await supabaseClient.from('profiles')
+      .select('id,full_name,email,active,permissions').eq('role','employee').order('full_name');
+    if (!canManageStaff() || sessionUser.id!==callerId || !list.isConnected) return;
+    if (error) throw error;
+    list.replaceChildren();
+    if (!data?.length) {list.textContent='No employee accounts yet.';return;}
+    for (const record of data) {
+      const box=document.createElement('details');
+      const title=document.createElement('summary');
+      title.textContent=(record.full_name||'Employee')+' ('+record.email+')'+(record.active?'':' · inactive');
+      const form=document.createElement('form');
+      form.innerHTML=`<div class="fields">${staffPermissionFields(record.permissions)}
+        <label><input type="checkbox" name="active" style="width:auto" ${record.active?'checked':''}> Active login</label></div>
+        <button type="submit">Save access</button><p role="status"></p>`;
+      wireStaffControls(form,[]);
+      form.addEventListener('submit',async(event)=>{
+        event.preventDefault();
+        if (!canManageStaff() || sessionUser.id!==callerId || form.dataset.busy) return;
+        const button=form.querySelector('button[type=submit]'), status=form.querySelector('[role=status]');
+        const active=form.elements.active.checked;
+        form.dataset.busy='yes';button.disabled=true;status.textContent='Saving access…';
+        try {
+          await submitStaffAction({action:'update',id:record.id,active,permissions:readStaffPermissions(form)});
+          title.textContent=(record.full_name||'Employee')+' ('+record.email+')'+(active?'':' · inactive');
+          status.textContent='Employee access updated.';
+        } catch(err) {status.textContent=String(err.message||'Could not save access.');}
+        finally {delete form.dataset.busy;button.disabled=false;}
+      });
+      box.append(title,form);list.append(box);
+    }
+  } catch { if (canManageStaff() && sessionUser.id===callerId) list.textContent='Could not load employees. Reopen Users & Permissions to try again.'; }
 }
 
 let farmSnapshot = null;
@@ -371,7 +459,7 @@ async function refreshFarmRecords(force=false) {
     adoptFarmSnapshot(next);
     const changed = !previous || !farmSame(previous,db);
     setCloudStatus('Shared farm records connected');
-    if (changed && page !== 'communication') render();
+    if (changed && !['communication','users'].includes(page)) render();
     return true;
   } catch {
     if (farmEpoch === epoch) setCloudStatus(farmSnapshot ? 'Could not refresh; showing last loaded records' : 'Shared records unavailable; no records loaded');
