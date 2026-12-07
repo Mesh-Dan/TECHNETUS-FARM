@@ -229,6 +229,35 @@ main h3 {
 /* END TECHNESTUS FARM ERP BRAND THEME */
 
 </style>
+<style id="technestus-chat-styles">
+.tc-shell{--tc-green:#16594a;--tc-light:#e0f2d9;display:grid;grid-template-columns:minmax(160px,222px) minmax(0,1fr);min-width:0;min-height:460px;height:clamp(460px,74dvh,800px);background:#fff;border:1px solid #d8e1db;border-radius:17px;overflow:hidden;box-shadow:0 8px 28px #20372c10}
+.tc-channels{background:#fff;border-right:1px solid #dce8e0;min-width:0;overflow:auto;padding:12px}
+.tc-channels h3{margin:3px 4px 13px;color:#203d34;font-size:15px}
+.tc-channel{width:100%;text-align:left;background:transparent;color:#263e36;display:flex;align-items:center;gap:9px;font-weight:600;border-radius:10px;padding:9px;margin-bottom:4px;min-height:44px}
+.tc-channel:hover,.tc-channel[aria-current=true]{background:#e8f2eb;color:#154b3c}
+.tc-channel:focus-visible,.tc-send:focus-visible,.tc-compose textarea:focus-visible{outline:2px solid #16866d;outline-offset:2px}
+.tc-avatar{background:#d8eee4;color:#134f40;border-radius:50%;display:grid;place-items:center;flex:none;width:32px;height:32px;font-size:11px;font-weight:750;letter-spacing:.02em}
+.tc-thread{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.tc-head{background:var(--tc-green);color:white;display:flex;align-items:center;gap:11px;padding:12px 17px;min-height:64px}
+.tc-head strong{font-size:15px}.tc-status{font-size:11px;margin-top:3px;color:#e0f3e9}
+.tc-history{overflow-y:auto;overscroll-behavior:contain;padding:14px min(3vw,34px);background-color:#ece9df;background-image:radial-gradient(#36564514 1px,transparent 1px);background-size:15px 15px;scrollbar-gutter:stable}
+.tc-row{display:flex;margin:4px 0 8px}.tc-row--own{justify-content:flex-end}
+.tc-bubble{width:fit-content;max-width:min(78%,560px);min-width:66px;box-sizing:border-box;padding:8px 11px 6px;background:#fff;color:#172c25;border-radius:3px 12px 12px 12px;box-shadow:0 1px 2px #163a2729}
+.tc-row--own .tc-bubble{background:var(--tc-light);border-radius:12px 3px 12px 12px}
+.tc-sender{font-size:12px;font-weight:700;color:#155e4b;overflow-wrap:anywhere}
+.tc-text{margin:2px 0 3px;line-height:1.48;white-space:pre-wrap;overflow-wrap:anywhere}
+.tc-time{display:block;text-align:right;font-size:10px;color:#476358;white-space:nowrap}
+.tc-day,.tc-empty{width:fit-content;max-width:96%;margin:9px auto 13px;padding:6px 11px;border-radius:10px;background:#fffaf0;color:#405649;text-align:center;font-size:12px}
+.tc-compose{min-width:0;background:#f3f6f3;padding:9px 12px;border-top:1px solid #dae6df}.tc-inputrow{display:flex;gap:9px;align-items:flex-end}
+.tc-compose textarea{flex:1;min-width:0;border-radius:15px;padding:10px 13px;max-height:105px;min-height:43px;resize:vertical;background:#fff;font-size:16px}
+.tc-send{border:0;border-radius:22px;background:#17614f;color:white;min-height:43px;padding:9px 16px;flex:none}.tc-send:disabled{opacity:.6;cursor:wait}
+.tc-feedback{color:#94311e;font-size:12px;margin:0}.tc-feedback:not(:empty){margin:6px 4px 0}
+.tc-locked{text-align:center;color:#465b50;margin:5px 0}
+@media(max-width:720px){.tc-shell{height:clamp(420px,70dvh,680px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:420px;border-radius:12px}
+.tc-channels{display:flex;align-items:center;gap:5px;overflow-x:auto;border-right:0;border-bottom:1px solid #dce8e0;padding:5px 8px;scrollbar-width:thin}
+.tc-channels h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tc-channel{flex:none;width:auto;padding:7px 9px;margin:0;white-space:nowrap}.tc-channel .tc-avatar{display:none}
+.tc-head{padding:8px 12px;min-height:53px}.tc-history{padding:8px 10px}.tc-bubble{max-width:88%}.tc-compose{padding:7px 8px}}
+</style>
 </head>
 <body>
 <header>
@@ -763,6 +792,10 @@ if (currentDay >= 8 && currentDay <= 14) {
     ["sales", "Sales Team"],
     ["announcements", "Admin Announcements"]
   ];
+  const badges = {general:"GT",hatchery:"HT",brooding:"BT",sales:"ST",announcements:"AA"};
+  const drafts = new Map();
+  const sends = new Set();
+  let renderedKey = "";
   let selectedChannel = "general";
   let messages = [];
   let subscription = null;
@@ -795,24 +828,45 @@ if (currentDay >= 8 && currentDay <= 14) {
   function onPage() {
     return page === "communication" && canCommunicate();
   }
-  function displayMessages() {
+  function dateLabel(date) {
+    if (!Number.isFinite(date.getTime())) return "";
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(),today.getMonth(),today.getDate()-1);
+    if (date.toDateString() === today.toDateString()) return "Today";
+    if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return date.toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"});
+  }
+  function displayMessages(forceBottom = false) {
     const target = document.getElementById("teamMessageHistory");
     if (!target || !onPage()) return;
+    const priorTop = target.scrollTop;
+    const keepBottom = forceBottom || !renderedKey || target.scrollHeight - priorTop - target.clientHeight < 85;
+    const nextKey = JSON.stringify(messages.map(m=>[m.id,m.created_at,m.message,m.sender_name,m.sender_id]));
+    if (renderedKey === nextKey && !forceBottom) return;
+    renderedKey = nextKey;
     if (!messages.length) {
-      target.innerHTML = '<p class="muted">No messages yet. Start a conversation.</p>';
+      target.innerHTML = '<p class="tc-empty">No messages in this chat yet.</p>';
       return;
     }
-    target.innerHTML = messages.map(m => `
-      <div style="padding:14px;border-bottom:1px solid #e5e0d4">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <strong>${escapeText(m.sender_name || "Team member")}</strong>
-          <small class="muted">${escapeText(new Date(m.created_at).toLocaleString("en-KE"))}</small>
-        </div>
-        <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px">${escapeText(m.message)}</p>
-      </div>`).join("");
-    target.scrollTop = target.scrollHeight;
+    let lastDay = "";
+    const user = currentUser().id;
+    target.innerHTML = messages.map(m => {
+      const date = new Date(m.created_at);
+      const day = Number.isFinite(date.getTime()) ? date.toDateString() : "";
+      const separator = day && day !== lastDay ? `<div class="tc-day">${escapeText(dateLabel(date))}</div>` : "";
+      lastDay = day;
+      const mine = m.sender_id === user;
+      const time = day ? date.toLocaleTimeString("en-KE",{hour:"numeric",minute:"2-digit"}) : "";
+      return `${separator}<div class="tc-row${mine ? " tc-row--own" : ""}">
+        <article class="tc-bubble" aria-label="${mine ? "Your message" : "Team message"}">
+          ${mine ? "" : `<div class="tc-sender">${escapeText(m.sender_name || "Team member")}</div>`}
+          <p class="tc-text">${escapeText(m.message)}</p>
+          ${time ? `<time class="tc-time" datetime="${escapeText(date.toISOString())}">${escapeText(time)}</time>` : ""}
+        </article></div>`;
+    }).join("");
+    target.scrollTop = keepBottom ? target.scrollHeight : priorTop;
   }
-  async function loadMessages() {
+  async function loadMessages(forceBottom = false) {
     if (!onPage() || !supabaseClient) return;
     const channel = selectedChannel;
     const userId = currentUser().id;
@@ -823,6 +877,7 @@ if (currentDay >= 8 && currentDay <= 14) {
       .eq("channel", channel)
       .is("recipient_id", null)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(100);
     if (request !== requestNumber || channel !== selectedChannel || !onPage() || currentUser().id !== userId) return;
     const status = document.getElementById("teamMessageStatus");
@@ -833,11 +888,13 @@ if (currentDay >= 8 && currentDay <= 14) {
     loadedChannel = channel;
     loadedUser = userId;
     messages = (data || []).reverse();
-    if (status) status.textContent = "Cloud connected · latest 100 messages";
-    displayMessages();
+    if (status) status.textContent = "Shared team chat";
+    displayMessages(forceBottom);
   }
   function stopUpdates() {
     requestNumber++;
+    renderedKey = "";
+    drafts.clear();
     updatingUser = null;
     loadedUser = null;
     loadedChannel = null;
@@ -866,65 +923,81 @@ if (currentDay >= 8 && currentDay <= 14) {
     const main = document.getElementById("main");
     if (!main || !canCommunicate()) return;
     const locked = selectedChannel === "announcements" && !isAdmin();
-    main.innerHTML = `
-      <div class="head"><div><h2>💬 Communication Center</h2>
-        <p class="muted">Technestus Investment Farm · Team messages</p></div></div>
-      <div class="panel"><h3>Team Communication</h3>
-        <p class="muted">Select a department to view shared messages.</p>
-        <div style="display:flex;flex-wrap:wrap;gap:5px">
-          ${channels.map(([id,title]) => `<button type="button"
-            class="${selectedChannel === id ? "" : "secondary"}"
-            onclick="technestusOpenChannel('${id}')" style="margin:5px">${escapeText(title)}</button>`).join("")}
-        </div></div>
-      <div class="panel"><h3>${escapeText(channels.find(c => c[0] === selectedChannel)?.[1] || "Messages")}</h3>
-        <p class="muted" id="teamMessageStatus">Loading cloud messages...</p>
-        <div id="teamMessageHistory" style="min-height:180px;max-height:420px;overflow-y:auto;background:#faf9f6;border-radius:8px;padding:12px">
-          <p class="muted">Loading...</p>
-        </div></div>
-      <div class="panel"><h3>${locked ? "Admin announcements" : "Send a Message"}</h3>
-        ${locked ? '<p class="muted">Only administrators can publish announcements.</p>' : `
-          <form onsubmit="technestusSendMessage(event)">
-            <div class="field"><label>Message</label>
-              <textarea aria-label="Message" name="message" rows="4" maxlength="3000" required
-                placeholder="Write your message here..." style="width:100%;padding:12px"></textarea>
-            </div><div class="toolbar" style="margin-top:15px">
-              <button type="submit">Send Message</button></div>
-          </form>`}
-      </div>
-      <div class="note">New messages are shared through Supabase. An internet connection is required. Messages from the older browser-only version are not copied automatically.</div>`;
+    const title = channels.find(([id])=>id===selectedChannel)?.[1] || "Team chat";
+    renderedKey = "";
+    main.innerHTML = `<div class="head"><div><h2>💬 Communication</h2></div></div>
+      <section class="tc-shell" aria-label="Technestus team chat">
+        <div class="tc-channels" role="group" aria-label="Team chats"><h3>Team chats</h3>
+          ${channels.map(([id,name])=>`<button type="button" class="tc-channel" data-chat-channel="${id}"
+            aria-current="${selectedChannel===id}" onclick="technestusOpenChannel('${id}')">
+            <span class="tc-avatar" aria-hidden="true">${badges[id]}</span><span>${escapeText(name)}</span></button>`).join("")}
+        </div>
+        <div class="tc-thread">
+          <div class="tc-head"><span class="tc-avatar" aria-hidden="true">${badges[selectedChannel]}</span>
+            <div><strong>${escapeText(title)}</strong><div class="tc-status" id="teamMessageStatus">Loading messages…</div></div>
+          </div>
+          <div id="teamMessageHistory" class="tc-history" role="region" aria-label="Message history" tabindex="0">
+            <p class="tc-empty">Loading messages…</p>
+          </div>
+          <div class="tc-compose">
+            ${locked ? '<p class="tc-locked">Only administrators can post in this chat.</p>' : `
+            <form id="tcComposer" onsubmit="technestusSendMessage(event)">
+              <div class="tc-inputrow"><textarea aria-label="Message" name="message" rows="1" maxlength="3000"
+                required placeholder="Type a message"></textarea><button class="tc-send" type="submit">Send</button></div>
+              <p class="tc-feedback" id="tcFeedback" role="status"></p>
+            </form>`}
+          </div>
+        </div>
+      </section>`;
+    const draftBox = main.querySelector("#tcComposer textarea");
+    if (draftBox) {
+      const opened = selectedChannel;
+      draftBox.value = drafts.get(opened) || "";
+      draftBox.addEventListener("input",()=>drafts.set(opened,draftBox.value));
+    }
     if (loadedUser === currentUser().id && loadedChannel === selectedChannel) displayMessages();
     loadMessages();
   }
   window.technestusOpenChannel = function (id) {
-    if (!channels.some(c => c[0] === id) || !canCommunicate()) return;
+    if (!channels.some(c => c[0] === id) || !canCommunicate() || selectedChannel === id) return;
     selectedChannel = id;
     loadedChannel = null;
     messages = [];
     showCommunication();
+    document.querySelector(`[data-chat-channel="${id}"]`)?.focus();
   };
   window.technestusSendMessage = async function (event) {
     event.preventDefault();
     if (!canCommunicate() || !supabaseClient) return alert("Please sign in first.");
-    if (selectedChannel === "announcements" && !isAdmin())
-      return alert("Only administrators can send announcements.");
-    const form = event.target;
-    const text = String(form.elements.message.value || "").trim();
-    if (!text) return;
-    const button = form.querySelector('button[type="submit"]');
+    if (selectedChannel === "announcements" && !isAdmin()) return alert("Only administrators can post in this chat.");
+    const form = event.target, box = form.elements.message;
+    const channel = selectedChannel, userId = currentUser().id, key = userId+":"+channel;
+    const draft = String(box.value || "");
+    const text = draft.trim();
+    if (!text || text.length>3000 || sends.has(key)) return;
+    const button = form.querySelector('button[type="submit"]'), feedback = form.querySelector("#tcFeedback");
+    if (!navigator.onLine) {feedback.textContent="You’re offline. Your draft is still here.";return;}
+    sends.add(key);
     button.disabled = true;
+    feedback.textContent = "";
     try {
       const { error } = await supabaseClient.from("team_messages").insert({
-        channel: selectedChannel,
-        sender_id: currentUser().id,
-        sender_name: userName().slice(0, 150),
-        message: text
+        channel, sender_id:userId, sender_name:userName().slice(0,150), message:text
       });
       if (error) throw error;
-      form.elements.message.value = "";
-      await loadMessages();
-    } catch (error) {
-      alert("Message not sent: " + error.message);
+      if (onPage() && currentUser().id===userId) {
+        if (drafts.get(channel)===draft) drafts.delete(channel);
+        const activeBox=document.querySelector("#tcComposer textarea");
+        if (selectedChannel===channel && activeBox?.value===draft) activeBox.value="";
+        if (selectedChannel===channel) await loadMessages(true);
+      }
+    } catch {
+      if (onPage() && currentUser().id===userId && selectedChannel===channel) {
+        const activeFeedback=document.getElementById("tcFeedback");
+        if (activeFeedback) activeFeedback.textContent="Send not confirmed. Check the chat before retrying.";
+      }
     } finally {
+      sends.delete(key);
       button.disabled = false;
     }
   };
