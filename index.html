@@ -751,13 +751,10 @@ if (currentDay >= 8 && currentDay <= 14) {
 <!-- END TECHNESTUS HATCHERY COUNTDOWN -->
 
 
-<!-- TECHNESTUS COMMUNICATION CENTER -->
+<!-- TECHNESTUS COMMUNICATION CENTER: Supabase team messaging -->
 <script>
 (function () {
   "use strict";
-
-  const STORAGE_KEY = "technestus_communication_v1";
-
   const channels = [
     ["general", "General Team"],
     ["hatchery", "Hatchery Team"],
@@ -765,324 +762,197 @@ if (currentDay >= 8 && currentDay <= 14) {
     ["sales", "Sales Team"],
     ["announcements", "Admin Announcements"]
   ];
-
   let selectedChannel = "general";
+  let messages = [];
+  let subscription = null;
+  let refreshTimer = null;
+  let requestNumber = 0;
+  let loadedChannel = null;
+  let loadedUser = null;
+  let updatingUser = null;
 
   function currentUser() {
-    return typeof sessionUser !== "undefined"
-      ? sessionUser
-      : null;
+    return typeof sessionUser !== "undefined" ? sessionUser : null;
   }
-
   function isAdmin() {
-    const user = currentUser();
-
-    if (!user) return false;
-
-    return [
-      "admin",
-      "super_admin",
-      "superadmin",
-      "owner"
-    ].includes(
-      String(user.role || "")
-        .toLowerCase()
-        .replace(/\s+/g, "_")
+    return ["admin", "super_admin", "superadmin", "owner"].includes(
+      String(userProfile?.role || "").toLowerCase().replace(/\s+/g, "_")
     );
   }
-
+  function canCommunicate() {
+    return Boolean(currentUser() && userProfile?.active === true);
+  }
   function userName() {
-    const user = currentUser() || {};
-
-    return String(
-      user.name ||
-      user.fullName ||
-      user.email ||
-      user.username ||
-      user.id ||
-      "Employee"
-    );
+    const u = currentUser() || {};
+    return String(u.user_metadata?.full_name || u.user_metadata?.name || "Team member");
   }
-
   function escapeText(value) {
-    return String(value ?? "").replace(
-      /[&<>"']/g,
-      character => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[character])
-    );
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    }[c]));
   }
-
-  function getMessages() {
-    try {
-      const data = JSON.parse(
-        localStorage.getItem(STORAGE_KEY) || "[]"
-      );
-
-      return Array.isArray(data) ? data : [];
-    } catch (error) {
-      return [];
+  function onPage() {
+    return page === "communication" && canCommunicate();
+  }
+  function displayMessages() {
+    const target = document.getElementById("teamMessageHistory");
+    if (!target || !onPage()) return;
+    if (!messages.length) {
+      target.innerHTML = '<p class="muted">No messages yet. Start a conversation.</p>';
+      return;
     }
+    target.innerHTML = messages.map(m => `
+      <div style="padding:14px;border-bottom:1px solid #e5e0d4">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <strong>${escapeText(m.sender_name || "Team member")}</strong>
+          <small class="muted">${escapeText(new Date(m.created_at).toLocaleString("en-KE"))}</small>
+        </div>
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px">${escapeText(m.message)}</p>
+      </div>`).join("");
+    target.scrollTop = target.scrollHeight;
   }
-
-  function saveMessages(messages) {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(messages)
-    );
+  async function loadMessages() {
+    if (!onPage() || !supabaseClient) return;
+    const channel = selectedChannel;
+    const userId = currentUser().id;
+    const request = ++requestNumber;
+    const { data, error } = await supabaseClient
+      .from("team_messages")
+      .select("id, channel, sender_id, sender_name, message, created_at")
+      .eq("channel", channel)
+      .is("recipient_id", null)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (request !== requestNumber || channel !== selectedChannel || !onPage() || currentUser().id !== userId) return;
+    const status = document.getElementById("teamMessageStatus");
+    if (error) {
+      if (status) status.textContent = "Unable to load messages: " + error.message;
+      return;
+    }
+    loadedChannel = channel;
+    loadedUser = userId;
+    messages = (data || []).reverse();
+    if (status) status.textContent = "Cloud connected · latest 100 messages";
+    displayMessages();
   }
-
+  function stopUpdates() {
+    requestNumber++;
+    updatingUser = null;
+    loadedUser = null;
+    loadedChannel = null;
+    messages = [];
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = null;
+    if (subscription && supabaseClient) supabaseClient.removeChannel(subscription);
+    subscription = null;
+  }
+  function startUpdates() {
+    stopUpdates();
+    if (!supabaseClient || !onPage()) return;
+    updatingUser = currentUser().id;
+    // Realtime works after team_messages is added to the Supabase realtime publication.
+    subscription = supabaseClient.channel("technestus-team-communication")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "team_messages" },
+        payload => { if (payload.new?.channel === selectedChannel) loadMessages(); })
+      .subscribe();
+    // Polling also works when Realtime has not yet been enabled.
+    refreshTimer = setInterval(() => {
+      if (onPage() && !document.hidden && navigator.onLine) loadMessages();
+      if (!canCommunicate() || currentUser().id !== updatingUser) stopUpdates();
+    }, 15000);
+  }
   function showCommunication() {
     const main = document.getElementById("main");
-
-    if (!main) return;
-
-    const messages = getMessages().filter(
-      message => message.channel === selectedChannel
-    );
-
-    const channelButtons = channels.map(
-      ([id, title]) => `
-        <button
-          type="button"
-          class="${selectedChannel === id ? "" : "secondary"}"
-          onclick="technestusOpenChannel('${id}')"
-          style="margin:5px"
-        >
-          ${escapeText(title)}
-        </button>
-      `
-    ).join("");
-
-    const messageHistory = messages.length
-      ? messages.map(message => `
-          <div style="
-            padding:14px;
-            border-bottom:1px solid #e5e0d4;
-          ">
-            <div style="
-              display:flex;
-              justify-content:space-between;
-              gap:12px;
-              flex-wrap:wrap;
-            ">
-              <strong>
-                ${escapeText(message.sender)}
-              </strong>
-
-              <small class="muted">
-                ${escapeText(
-                  new Date(message.time).toLocaleString("en-KE")
-                )}
-              </small>
-            </div>
-
-            <p style="
-              white-space:pre-wrap;
-              overflow-wrap:anywhere;
-              margin-top:8px;
-            ">
-              ${escapeText(message.text)}
-            </p>
-          </div>
-        `).join("")
-      : `<p class="muted">
-           No messages yet. Start a conversation.
-         </p>`;
-
-    const announcementsLocked =
-      selectedChannel === "announcements" && !isAdmin();
-
+    if (!main || !canCommunicate()) return;
+    const locked = selectedChannel === "announcements" && !isAdmin();
     main.innerHTML = `
-      <div class="head">
-        <div>
-          <h2>💬 Communication Center</h2>
-          <p class="muted">
-            Technestus Investment Farm
-          </p>
-        </div>
+      <div class="head"><div><h2>💬 Communication Center</h2>
+        <p class="muted">Technestus Investment Farm · Team messages</p></div></div>
+      <div class="panel"><h3>Team Communication</h3>
+        <p class="muted">Select a department to view shared messages.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:5px">
+          ${channels.map(([id,title]) => `<button type="button"
+            class="${selectedChannel === id ? "" : "secondary"}"
+            onclick="technestusOpenChannel('${id}')" style="margin:5px">${escapeText(title)}</button>`).join("")}
+        </div></div>
+      <div class="panel"><h3>${escapeText(channels.find(c => c[0] === selectedChannel)?.[1] || "Messages")}</h3>
+        <p class="muted" id="teamMessageStatus">Loading cloud messages...</p>
+        <div id="teamMessageHistory" style="min-height:180px;max-height:420px;overflow-y:auto;background:#faf9f6;border-radius:8px;padding:12px">
+          <p class="muted">Loading...</p>
+        </div></div>
+      <div class="panel"><h3>${locked ? "Admin announcements" : "Send a Message"}</h3>
+        ${locked ? '<p class="muted">Only administrators can publish announcements.</p>' : `
+          <form onsubmit="technestusSendMessage(event)">
+            <div class="field"><label>Message</label>
+              <textarea aria-label="Message" name="message" rows="4" maxlength="3000" required
+                placeholder="Write your message here..." style="width:100%;padding:12px"></textarea>
+            </div><div class="toolbar" style="margin-top:15px">
+              <button type="submit">Send Message</button></div>
+          </form>`}
       </div>
-
-      <div class="panel">
-        <h3>Team Communication</h3>
-
-        <p class="muted">
-          Select a department to view its messages.
-        </p>
-
-        <div style="
-          display:flex;
-          flex-wrap:wrap;
-          gap:5px;
-        ">
-          ${channelButtons}
-        </div>
-      </div>
-
-      <div class="panel">
-        <h3>
-          ${escapeText(
-            channels.find(
-              channel => channel[0] === selectedChannel
-            )?.[1] || "Messages"
-          )}
-        </h3>
-
-        <div style="
-          min-height:180px;
-          max-height:420px;
-          overflow-y:auto;
-          background:#faf9f6;
-          border-radius:8px;
-          padding:12px;
-        ">
-          ${messageHistory}
-        </div>
-      </div>
-
-      <div class="panel">
-        <h3>
-          ${announcementsLocked
-            ? "Admin announcements"
-            : "Send a Message"}
-        </h3>
-
-        ${announcementsLocked
-          ? `<p class="muted">
-               Only administrators can publish announcements.
-             </p>`
-          : `
-            <form onsubmit="technestusSendMessage(event)">
-              <div class="field">
-                <label>Message</label>
-
-                <textarea
-                  name="message"
-                  rows="4"
-                  maxlength="3000"
-                  required
-                  placeholder="Write your message here..."
-                  style="width:100%;padding:12px"
-                ></textarea>
-              </div>
-
-              <div class="toolbar" style="margin-top:15px">
-                <button type="submit">
-                  Send Message
-                </button>
-              </div>
-            </form>
-          `}
-      </div>
-
-      <div class="note">
-        Messages in this version are saved in the
-        current browser only. They are not yet
-        delivered to other devices.
-      </div>
-    `;
+      <div class="note">New messages are shared through Supabase. An internet connection is required. Messages from the older browser-only version are not copied automatically.</div>`;
+    if (loadedUser === currentUser().id && loadedChannel === selectedChannel) displayMessages();
+    loadMessages();
   }
-
-  window.technestusOpenChannel = function (channelId) {
-    if (!channels.some(channel => channel[0] === channelId)) {
-      return;
-    }
-
-    selectedChannel = channelId;
+  window.technestusOpenChannel = function (id) {
+    if (!channels.some(c => c[0] === id) || !canCommunicate()) return;
+    selectedChannel = id;
+    loadedChannel = null;
+    messages = [];
     showCommunication();
   };
-
-  window.technestusSendMessage = function (event) {
+  window.technestusSendMessage = async function (event) {
     event.preventDefault();
-
-    if (!currentUser()) {
-      alert("Please log in first.");
-      return;
-    }
-
-    if (
-      selectedChannel === "announcements" &&
-      !isAdmin()
-    ) {
-      alert("Only administrators can send announcements.");
-      return;
-    }
-
-    const messageText = String(
-      event.target.elements.message.value || ""
-    ).trim();
-
-    if (!messageText) return;
-
-    const messages = getMessages();
-
-    messages.push({
-      id: Date.now().toString(),
-      channel: selectedChannel,
-      sender: userName(),
-      text: messageText,
-      time: new Date().toISOString()
-    });
-
+    if (!canCommunicate() || !supabaseClient) return alert("Please sign in first.");
+    if (selectedChannel === "announcements" && !isAdmin())
+      return alert("Only administrators can send announcements.");
+    const form = event.target;
+    const text = String(form.elements.message.value || "").trim();
+    if (!text) return;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
     try {
-      saveMessages(messages);
-      showCommunication();
+      const { error } = await supabaseClient.from("team_messages").insert({
+        channel: selectedChannel,
+        sender_id: currentUser().id,
+        sender_name: userName().slice(0, 150),
+        message: text
+      });
+      if (error) throw error;
+      form.elements.message.value = "";
+      await loadMessages();
     } catch (error) {
-      alert("Unable to save your message.");
+      alert("Message not sent: " + error.message);
+    } finally {
+      button.disabled = false;
     }
   };
-
-  // Add Communication to existing sidebar
   const originalNav = nav;
-
   nav = function () {
     originalNav();
-
-    if (!currentUser()) return;
-
+    if (!canCommunicate()) return;
     const sidebar = document.getElementById("nav");
-
-    if (!sidebar) return;
-
-    if (!sidebar.querySelector("#communicationNav")) {
-      const button = document.createElement("button");
-
-      button.id = "communicationNav";
-      button.type = "button";
-      button.textContent = "💬 Communication";
-
-      if (page === "communication") {
-        button.classList.add("active");
-      }
-
-      button.onclick = function () {
-        page = "communication";
-        render();
-      };
-
-      sidebar.appendChild(button);
-    }
+    if (!sidebar || sidebar.querySelector("#communicationNav")) return;
+    const button = document.createElement("button");
+    button.id = "communicationNav";
+    button.type = "button";
+    button.textContent = "💬 Communication";
+    if (page === "communication") button.classList.add("active");
+    button.onclick = () => { page = "communication"; render(); };
+    sidebar.appendChild(button);
   };
-
-  // Connect Communication to existing renderer
   const originalRender = render;
-
   render = function () {
     if (page === "communication") {
-      if (!currentUser()) return;
-
+      if (!canCommunicate()) { stopUpdates(); return; }
+      if (updatingUser !== currentUser().id) startUpdates();
       nav();
       showCommunication();
       return;
     }
-
-    return originalRender();
+    if (subscription || refreshTimer) stopUpdates();
+    return originalRender.apply(this, arguments);
   };
-
 })();
 </script>
 <!-- END TECHNESTUS COMMUNICATION CENTER -->
