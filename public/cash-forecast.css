@@ -1,0 +1,13 @@
+.wf-panel{margin:0 0 14px}.wf-panel p{margin:.5rem 0 .85rem;line-height:1.5}
+.wf-sub,.wf-help{color:#5d5749}.wf-status{min-height:1.25rem;color:#544833}
+.wf-fields,.wf-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr));gap:10px;align-items:start}
+.wf-fields label{display:grid;gap:4px;font-weight:650}.wf-fields :is(input,select){width:100%;min-width:0;padding:9px;font-size:16px}
+.wf-cards>div{display:grid;gap:5px;min-height:84px;background:#fff9e9;border:1px solid #e5d3a8;border-radius:10px;padding:11px}
+.wf-cards span{font-size:12px;color:#51452d}.wf-cards strong{font-size:clamp(.95rem,2.15vw,1.23rem)}
+.wf-panel .scroll{overflow:auto;margin-top:10px}.wf-table{width:100%;border-collapse:collapse;min-width:630px}
+.wf-table :is(td,th){padding:8px;border-bottom:1px solid #e5e0d3;text-align:left;white-space:nowrap}
+.wf-table th{background:#f6edd6;color:#342c1b}.wf-table tbody th{background:none}
+.wf-table .wf-num{text-align:right}.wf-negative{color:#922e24;font-weight:700}
+.wf-editor{background:#faf4e4;border-left:4px solid #c99b38;margin:10px 0;padding:12px;border-radius:8px}
+.wf-panel details{margin-top:16px}.wf-panel summary{font-weight:700;cursor:pointer}
+.wf-invoices{padding-left:1.2em}.wf-invoices li{margin:.4em 0}.wf-panel button{min-height:34px}
