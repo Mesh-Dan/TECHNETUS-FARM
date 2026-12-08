@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Technestus · Communication preview</title>
+<link rel="stylesheet" href="./team-chat.css">
+<style>
+body{font:16px system-ui,sans-serif;color:#26221d;background:#fbf8f0;max-width:1020px;margin:0 auto;padding:12px;box-sizing:border-box}
+.demo{border:1px solid #c5a14b;background:#fff4d5;border-radius:10px;padding:10px 13px;font-size:14px}
+.demo button{padding:7px 10px;min-height:38px;background:#242220;color:#ffe6a5;border:0;border-radius:5px;cursor:pointer;font-weight:600}
+.demo button[aria-pressed=true]{background:#e6b94f;color:#242220}
+.demo p{margin:4px 0 8px}.demo h1{font-size:17px;margin:0 0 4px}
+.head h2{font-size:20px;margin:10px 0 8px}
+</style>
+</head>
+<body>
+<section class="demo" id="demoNotice" aria-label="Preview controls">
+<h1>Technestus Communication preview</h1>
+<p id="demoHelp">Demo only. Switch users to test the delivery ticks, replies and profile photos. Nothing is sent to real staff, and changes reset when you reload.</p>
+<div id="demoUsers" hidden><button type="button" data-demo-index="0">View as Amina</button> <button type="button" data-demo-index="1">View as Kevin</button></div>
+</section>
+<nav id="nav" hidden></nav><main id="main"></main>
+<script src="./chat-preview.js"></script>
+<script src="./team-chat.js"></script>
+<script src="./chat-preview-start.js"></script>
+</body>
+</html>

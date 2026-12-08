@@ -188,7 +188,7 @@ async function login(event) {
 async function activateUser(user) {
   const { data, error } = await supabaseClient
     .from("profiles")
-    .select("id, role, permissions, write_permissions, active")
+    .select("id, full_name, role, permissions, write_permissions, active")
     .eq("id", user.id)
     .single();
 
@@ -220,6 +220,7 @@ async function activateUser(user) {
 }
 
 async function logout() {
+  window.technestusResetChat?.();
   sessionUser = null;
   userProfile = null;
   resetFarmRecords();

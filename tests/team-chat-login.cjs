@@ -1,0 +1,51 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {JSDOM,ResourceLoader,VirtualConsole}=require('jsdom');
+const root=__dirname+'/../dist/', fakeUrl='https://technetus-farm.vercel.app/';
+const fixture=`
+  const mockUser={id:'dae76267-1b7e-47d7-98f9-2ebc57f9abe1',user_metadata:{name:'Not the authorized name'}};
+  let checkedProfile=false;
+  window.supabase={createClient:()=>({
+    auth:{
+      async getUser(){return {data:{user:null}}},
+      async signInWithPassword({email,password}){if(email!=='amina@example.test'||password!=='demo-only')throw Error('Wrong fixture login');return {data:{user:mockUser}};},
+      async signOut(){return {error:null};}
+    },
+    from(table){const q={select(cols){if(table==='profiles')checkedProfile=cols.includes('full_name');return q},eq(){return q},in(){return q},order(){return q},
+      async range(){return {data:[]}},async single(){return {data:{id:mockUser.id,full_name:checkedProfile?'Amina Wekesa':undefined,active:true,role:'employee',permissions:{}}}}};return q;},
+    async rpc(method){if(method==='team_chat_history')return {data:[{id:'c4c92ecc-02b8-4992-9c09-b77fc6d036b4',sender_id:mockUser.id,sender_name:'Amina Wekesa',message:'Test entry',created_at:new Date().toISOString()}]};return {data:[]};},
+    channel(){const q={on(){return q},subscribe(){return q}};return q;},removeChannel(){}
+  })};
+`;
+class LocalAssets extends ResourceLoader {
+  fetch(url) {
+    const u=new URL(url);
+    if (u.hostname==='cdn.jsdelivr.net') return Promise.resolve(Buffer.from(fixture));
+    if (u.hostname!=='technetus-farm.vercel.app') return null;
+    const path=root+u.pathname.slice(1);
+    return fs.existsSync(path)&&fs.statSync(path).isFile()?Promise.resolve(fs.readFileSync(path)):null;
+  }
+}
+const wait=async fn=>{for(let i=0;i<45;i++){const r=fn();if(r)return r;await new Promise(r=>setTimeout(r,20));}throw Error('Timeout');};
+(async()=>{
+  const vc=new VirtualConsole();const errors=[];vc.on('jsdomError',e=>errors.push(e));
+  const dom=new JSDOM(fs.readFileSync(root+'index.html','utf8'),{url:fakeUrl,resources:new LocalAssets(),runScripts:'dangerously',
+    pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.structuredClone=structuredClone;}});
+  const w=dom.window,d=w.document;
+  try{
+    await wait(()=>typeof w.init==='function'&&d.readyState==='complete');
+    const login=d.querySelector('#loginForm');
+    assert.equal(login.elements.email.value,'');
+    login.elements.email.value='amina@example.test';login.elements.password.value='demo-only';
+    login.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    (await wait(()=>d.querySelector('#communicationNav'))).click();
+    const message=await wait(()=>d.querySelector('.tc-sender'));
+    assert.match(message.textContent,/Amina Wekesa/);
+    assert.doesNotMatch(message.textContent,/Not the authorized name/);
+    assert.equal(d.querySelector('#tcComposer textarea').disabled,false);
+    assert.equal(d.querySelector('.tc-check').textContent,'✓');
+    await w.logout();
+    assert.equal(d.querySelector('#teamMessageHistory'),null);
+    assert.equal(errors.length,0,errors.map(e=>String(e)).join('\n'));
+    console.log('PASS live entry-point fixture: individual email sign-in, trusted profile name, Communication link, sent receipt, logout cleanup');
+  }finally{dom.window.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
