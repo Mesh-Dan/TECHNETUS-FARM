@@ -1,0 +1,131 @@
+(function(root){
+ 'use strict';
+ const folders=[
+  {key:'farm',title:'Farm & Hatchery',items:['incubators','eggs','hatches','brooding','birds','mortality','hatch-orders']},
+  {key:'sales',title:'Sales & Customers',items:['customers','sales','invoices','receipts']},
+  {key:'money',title:'Accounting & Cash',items:['accounting','expenses','payables','journals','cash-forecast','month-end']},
+  {key:'funding',title:'Investors & Funding',items:['investors','investments','repayments']},
+  {key:'reports',title:'Reports & Analysis',items:['reports','analytics','batch-sales','batch-budget']},
+  {key:'team',title:'Team & Settings',items:['communication','users','audit','settings']}
+ ];
+ const labels={
+  dashboard:'Dashboard',incubators:'Incubators',eggs:'Egg batches',hatches:'Hatchery',brooding:'Brooding',birds:'Bird stock',mortality:'Mortality','hatch-orders':'Hatch-to-Orders Planner',
+  customers:'Customers',sales:'Sales',invoices:'Invoices',receipts:'Receipts',accounting:'Accounting',expenses:'Expenses',payables:'Supplier bills',journals:'Journal entries',
+  'cash-forecast':'Weekly Cash Forecast','month-end':'Month-End Close',investors:'Investors',investments:'Agreements',repayments:'Repayments',reports:'Reports',
+  analytics:'Monthly analytics','batch-sales':'Batch Sales & Profit','batch-budget':'Batch Budget vs Actual',communication:'Communication',users:'Users & permissions',audit:'Audit Trail',settings:'Data & settings'
+ };
+ const clean=x=>String(x??'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const aliases=new Map(Object.entries(labels).map(([key,v])=>[clean(v),key]));
+ for(const [alias,key] of [['bird inventory','birds'],['incubation hatching','hatches'],['data settings','settings'],['users permissions','users'],['financial reports','reports']])if(!aliases.has(alias))aliases.set(alias,key);
+ const groups=new Map(folders.flatMap(f=>f.items.map((key,i)=>[key,[f.key,i]])));
+ const mobile=root.matchMedia?.('(max-width: 850px)');
+ const isMobile=()=>mobile?.matches===true;
+ const createState=owner=>({owner,route:null,open:new Set(),mobileOpen:false});
+ const labelOf=b=>b.getAttribute('aria-label')||b.textContent.trim();
+ function describe(b,i){
+   const known=b.getAttribute('data-route')||(b.getAttribute('onclick')||'').match(/^\s*go\(['"]([a-z\-]+)['"]\)\s*;?$/)?.[1];
+   const label=labelOf(b), slug=clean(label);
+   // A semantic route, when available, takes precedence over a translated/aliased label.
+   const key=known||aliases.get(slug)||(slug?'extra:'+slug:b.getAttribute('href')||'extra:'+i);
+   return {button:b,key,label,
+     active:b.classList.contains('active')||b.getAttribute('aria-current')==='page'};
+ }
+ function dedup(nodes,current){
+   const selected=new Map();
+   for(const [i,b] of nodes.entries()){
+     const e=describe(b,i),old=selected.get(e.key);
+     if(!old||(!old.active&&e.active))selected.set(e.key,e);
+   }
+   return [...selected.values()].map(e=>({...e,active:e.active||e.key===current}));
+ }
+ function focusTarget(menu){
+   const e=document.activeElement;
+   if(!menu.contains(e))return null;
+   return e.dataset.erpTab?{kind:'tab',value:e.dataset.erpTab}:e.matches('summary')?{kind:'folder',value:e.parentElement.dataset.erpFolder}:
+    e.matches('.erp-menu-toggle')?{kind:'toggle'}:null;
+ }
+ function restore(menu,target){
+   if(!target)return;
+   const e=target.kind==='toggle'?menu.querySelector('.erp-menu-toggle'):target.kind==='tab'?
+     [...menu.querySelectorAll('[data-erp-tab]')].find(x=>x.dataset.erpTab===target.value):
+     [...menu.querySelectorAll('[data-erp-folder]')].find(x=>x.dataset.erpFolder===target.value)?.querySelector('summary');
+   if(e&&(!isMobile()||menu.dataset.menuOpen==='true'||target.kind==='toggle'))e.focus({preventScroll:true});
+ }
+ function mount(menu,nodes,state,route,priorFocus=null){
+   const entries=dedup(nodes,route);
+   if(!entries.length){menu.replaceChildren();menu.classList.remove('erp-folder-menu');return;}
+   const active=entries.find(e=>e.key===route)||entries.find(e=>e.active);
+   const group=active?groups.get(active.key)?.[0]||(active.key==='dashboard'?null:'more'):null;
+   if(state.route!==route&&group)state.open.add(group);
+   state.route=route;
+   menu.classList.add('erp-folder-menu');menu.setAttribute('aria-label','ERP sections');
+   const quick=document.createElement('div');quick.className='erp-menu-bar';
+   const toggle=document.createElement('button');toggle.type='button';toggle.className='erp-menu-toggle';
+   toggle.setAttribute('aria-controls','erp-folder-list');
+   toggle.textContent='ERP menu';
+   const now=document.createElement('span');now.className='erp-menu-current';
+   now.textContent=active?(labels[active.key]||active.label):'';
+   quick.append(toggle,now);
+   const list=document.createElement('div');list.id='erp-folder-list';list.className='erp-folder-list';
+   function setMobile(open){
+     state.mobileOpen=open;toggle.setAttribute('aria-expanded',String(open));menu.dataset.menuOpen=String(open);
+   }
+   toggle.onclick=()=>setMobile(!state.mobileOpen);
+   menu.onkeydown=e=>{
+     if(e.key==='Escape'&&isMobile()&&state.mobileOpen){e.preventDefault();setMobile(false);toggle.focus();}
+   };
+   setMobile(state.mobileOpen);
+   function tab(e){
+     const b=e.button;
+     b.dataset.erpTab=e.key;b.classList.add('erp-menu-tab');
+     if(b.tagName==='BUTTON')b.type='button';
+     if(e.active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+     // Moving original elements keeps their route handlers and role checks.
+     // Remove decorative legacy glyphs from known labels, not their meaning.
+     if(labels[e.key]&&b.childElementCount===0){b.textContent=labels[e.key];if(b.hasAttribute('aria-label'))b.setAttribute('aria-label',labels[e.key]);}
+     b.addEventListener('click',()=>{
+       if(!isMobile())return;
+       // Close before the original handler rerenders the page (capture phase).
+       setMobile(false);toggle.focus({preventScroll:true});
+     },{capture:true,once:true});
+     return b;
+   }
+   const dashboard=entries.find(e=>e.key==='dashboard');
+   if(dashboard)list.append(tab(dashboard));
+   const known=entries.filter(e=>groups.has(e.key));
+   const ungrouped=entries.filter(e=>e.key!=='dashboard'&&!groups.has(e.key));
+   for(const f of [...folders,{key:'more',title:'More'}]){
+     const items=f.key==='more'?ungrouped:known.filter(e=>groups.get(e.key)[0]===f.key).sort((a,b)=>groups.get(a.key)[1]-groups.get(b.key)[1]);
+     if(!items.length)continue;
+     const panel=document.createElement('details');panel.className='erp-menu-folder';panel.dataset.erpFolder=f.key;
+     panel.open=state.open.has(f.key);
+     if(group===f.key)panel.classList.add('erp-menu-active-folder');
+     const summary=document.createElement('summary');
+     const text=document.createElement('span');text.textContent=f.title;
+     summary.append(text);
+     panel.append(summary);
+     const inner=document.createElement('div');inner.className='erp-menu-folder-items';
+     for(const e of items)inner.append(tab(e));
+     panel.append(inner);list.append(panel);
+     panel.addEventListener('toggle',()=>{if(panel.isConnected){if(panel.open)state.open.add(f.key);else state.open.delete(f.key);}});
+   }
+   menu.replaceChildren(quick,list);
+   restore(menu,priorFocus);
+ }
+ root.TechnestusFolderNav={mount,createState,focusTarget};
+ if(typeof nav!=='function'||typeof sessionUser==='undefined')return;
+ const previous=nav;
+ let state=createState(null);
+ nav=function(){
+   const menu=document.getElementById('nav');
+   if(!menu)return previous.apply(this,arguments);
+   const owner=sessionUser?.id??null;
+   let focus=focusTarget(menu);
+   if(owner!==state.owner){state=createState(owner);focus=null;}
+   else for(const panel of menu.querySelectorAll('[data-erp-folder]')){if(panel.open)state.open.add(panel.dataset.erpFolder);else state.open.delete(panel.dataset.erpFolder);}
+   const result=previous.apply(this,arguments);
+   const nodes=[...menu.children].filter(b=>b.matches('button,a[href]'));
+   if(owner)mount(menu,nodes,state,page,focus);
+   return result;
+ };
+})(window);
