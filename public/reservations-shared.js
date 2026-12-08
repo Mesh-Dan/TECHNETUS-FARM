@@ -214,7 +214,8 @@
         '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.balance)>0?button('Record deposit','deposit',b.id):'')+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.deposits)>0?button('Record refund','refund',b.id):'')+
-        (!stale&&write()&&d.paymentsEnabled&&b.stage==='closed'&&Number(b.paymentSummary?.balance)>0?button('Record balance payment','balance',b.id):'')+'</td></tr>';
+        (!stale&&write()&&d.paymentsEnabled&&b.stage==='closed'&&Number(b.paymentSummary?.balance)>0?button('Record balance payment','balance',b.id):'')+
+        (!stale&&['open','closed'].includes(b.stage)&&window.technestusCanManageCustomerLink?.()?button('Customer link','portal',b.id):'')+'</td></tr>';
     }).join('');
     const stocks=d?.stock.filter(s=>!ui.stockFilter||String(s.key)===ui.stockFilter).map(s=>{
       const held=d.bookings.filter(b=>b.stage==='open'&&b.stock===s.key).reduce((n,b)=>n+b.quantity-b.outside,0);
@@ -231,6 +232,7 @@
       if(a==='new')return edit();
       const b=d?.bookings.find(x=>x.id===id);if(!b)return;
       if(a==='details')return details(b);
+      if(a==='portal')return window.technestusManageCustomerLink?.(b);
       if(['deposit','refund','balance'].includes(a))return payment(b,a);
       if(a==='edit')return edit(b);
       if(a==='pickup')return pickup(b);
