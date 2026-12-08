@@ -39,7 +39,7 @@
     }catch{if(owner===sessionUser?.id)ui.error='Could not refresh shared reservations.';}
     finally{if(owner===sessionUser?.id){ui.loading=false;if(ui.open&&page==='sales'&&!document.getElementById('modal')?.classList.contains('show'))render();}}
   }
-  const errors=['Not enough farm birds','Pickup using farm birds','Enter the actual hatch','This linked bird batch','Enter an actual pickup','Confirm that outsourced','Confirm the actual costs','Cash collected cannot','The selected bird batch','Review the quantities','Enter a customer','Choose the farm','Enter valid price','Enter valid expense','Enter valid whole','Advance deposits','Sale number conflict','Choose how the pickup payment','Choosing a farm batch','Record the deposit refund','The revised order amount','Pickup cannot be dated','Pickup payment plus deposits'];
+  const errors=['This month is closed','Not enough farm birds','Pickup using farm birds','Enter the actual hatch','This linked bird batch','Enter an actual pickup','Confirm that outsourced','Confirm the actual costs','Cash collected cannot','The selected bird batch','Review the quantities','Enter a customer','Choose the farm','Enter valid price','Enter valid expense','Enter valid whole','Advance deposits','Sale number conflict','Choose how the pickup payment','Choosing a farm batch','Record the deposit refund','The revised order amount','Pickup cannot be dated','Pickup payment plus deposits'];
   async function mutate(action,id,version,details,pickup){
     if(!write()||!ui.data||!sessionUser||ui.writing)return {message:'A write is already running or you cannot edit Sales.'};
     const owner=sessionUser.id;ui.writing=true;
@@ -79,7 +79,7 @@
   }
   const paymentLabel={deposit:'Deposit received',refund:'Deposit refund recorded',balance:'Balance payment received'};
   const methodLabel={cash:'Cash',mpesa:'M-Pesa',bank:'Bank transfer'};
-  const paymentErrors=['Enter a valid amount','This payment does not match','Payment date cannot','Deposit would exceed','Refund would exceed',
+  const paymentErrors=['This month is closed','Enter a valid amount','This payment does not match','Payment date cannot','Deposit would exceed','Refund would exceed',
     'Balance payment cannot','Payment would exceed','That payment reference'];
   async function history(b){
     const box=document.querySelector('#shr-paymentHistory'), owner=sessionUser?.id;

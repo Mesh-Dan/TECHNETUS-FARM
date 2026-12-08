@@ -84,7 +84,7 @@ function goMove(m,id){
       if(owner!==sessionUser?.id)return;
       if(data?.status==='conflict')return out.textContent='The movement could not be confirmed. Refresh and check the movement history.';
       if(error||data?.status!=='ok'){
-        const messages=['Not enough saleable','Source batch','Record the actual hatch','Enter the total saleable','Enter a verified egg','Move chicks into Brooding','Brooding count','Correct the cumulative','Recorded cost','Movement cannot','Movement ID'];
+        const messages=['This month is closed','Not enough saleable','Source batch','Record the actual hatch','Enter the total saleable','Enter a verified egg','Move chicks into Brooding','Brooding count','Correct the cumulative','Recorded cost','Movement cannot','Movement ID'];
         return out.textContent=messages.some(x=>error?.message?.startsWith(x))?error.message:'The move was not confirmed. Refresh and check the movement history before entering it again.';
       }
       closeModal();

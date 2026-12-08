@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const limit=30;
-  const modules={incubators:'Incubators',eggs:'Egg batches',hatches:'Hatchery',brooding:'Brooding',birds:'Bird stock',batch_movements:'Chick movements',mortality:'Mortality',customers:'Customers',sales:'Sales',reservations:'Reservations',expenses:'Expenses',investors:'Investors',investments:'Agreements',repayments:'Repayments',invoices:'Invoices',receipts:'Receipts',journals:'Journal entries',payables:'Supplier bills'};
+  const modules={incubators:'Incubators',eggs:'Egg batches',hatches:'Hatchery',brooding:'Brooding',birds:'Bird stock',month_end:'Month-end close',batch_movements:'Chick movements',mortality:'Mortality',customers:'Customers',sales:'Sales',reservations:'Reservations',expenses:'Expenses',investors:'Investors',investments:'Agreements',repayments:'Repayments',invoices:'Invoices',receipts:'Receipts',journals:'Journal entries',payables:'Supplier bills'};
   const actions={create:'Created',update:'Edited',delete:'Deleted'};
   const dateFormatter=new Intl.DateTimeFormat('en-KE',{timeZone:'Africa/Nairobi',dateStyle:'medium',timeStyle:'short'});
   const blank=()=>({module:'',action:'',from:'',to:'',record:''});

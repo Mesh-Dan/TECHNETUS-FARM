@@ -502,6 +502,12 @@ async function queueDiff() {
       p_module:c.module,p_record_id:String(c.id),p_payload:c.row,p_deleted:c.deleted,p_expected_version:prior
     });
     if (farmEpoch !== epoch || !sessionUser) return false;
+    if (error && ['This month is closed','A supplier payment in a closed month','This supplier bill includes','This invoice link would','Use a valid posting date'].some(prefix=>error.message?.startsWith(prefix))) {
+      db = structuredClone(farmSnapshot);
+      setCloudStatus('Not saved: closed period');
+      alert(error.message);
+      return false;
+    }
     if (error || data?.status !== 'ok' || !Number.isSafeInteger(Number(data.version))) {
       if (!error && data?.status === 'conflict') {
         db = structuredClone(farmSnapshot);
