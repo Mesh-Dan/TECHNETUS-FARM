@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Technestus · Breed &amp; age prices preview</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#28231d;background:#f8f5ed}header,main{padding:1rem max(1rem,calc((100vw - 760px)/2))}header{background:#252525;color:#ffdb7d}h1{margin:0}.panel{background:#fff;border:1px solid #d7c899;border-radius:9px;padding:1rem;margin:1rem 0}label{display:block;margin:.5rem 0}input,select,button{font:inherit}button{cursor:pointer;background:#c99b38;padding:.4rem .7rem;border:1px solid #987020;border-radius:5px}td,th{padding:.3rem .8rem;border-bottom:1px solid #eee;text-align:left}.warning{color:#8b261b;font-weight:700}
+</style>
+</head>
+<body>
+<header><strong>TECHNESTUS FARM ERP</strong><h1>Breed &amp; age price list</h1></header>
+<main><p><strong>Preview only.</strong> Illustrative prices and costs. Nothing is saved or used in live quotes.</p>
+<div class="panel"><h2>Sample list</h2><table><thead><tr><th>Breed</th><th>Age in days</th><th>Price per chick</th></tr></thead>
+<tbody><tr><td>Sample Kienyeji</td><td>1–3</td><td>KSh 100.00</td></tr><tr><td>Sample Kienyeji</td><td>21</td><td>KSh 200.00</td></tr><tr><td>Sample Kienyeji</td><td>30</td><td>KSh 250.00</td></tr></tbody></table></div>
+<div class="panel"><h2>Try a sample quotation</h2>
+<form id="trial">
+<label>Age <select name="age"><option value="1">1–3 days</option><option value="21">3 weeks</option><option value="30">1 month (30 days)</option><option value="6">6 days (no saved price)</option></select></label>
+<label>Order quantity <input name="quantity" type="number" min="1" value="50"></label>
+<label>Chicks sourced outside <input name="outside" type="number" min="0" value="20"></label>
+<label>Linked farm cost per chick <input name="farmCost" type="number" min="0" value="70"></label>
+<label>Outside cost per chick <input name="outPrice" type="number" min="0" value="105"></label>
+<label><input name="supplier" type="checkbox" checked> Outside supplier confirmed</label>
+<label>Your delivery cost <input name="delivery" type="number" min="0" value="900"></label>
+<label>Your editable quote price per chick <input name="price" type="number" min=".01" step=".01" value="100"></label>
+<button id="apply" type="button">Use list price</button>
+<p id="suggestion" role="status"></p><p id="estimate" role="status"></p>
+</form></div></main>
+<script src="./breed-pricing.js"></script><script src="./breed-pricing-preview.js"></script>
+</body></html>

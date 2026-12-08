@@ -65,10 +65,12 @@
         '<option value="'+s(b.id)+'" '+(b.id===q.stock?'selected':'')+'>'+s(b.label||b.id)+' · '+s(b.count)+' recorded on hand · hatched '+s(b.born||'unknown')+'</option>').join('')+'</select></label>'+
         '<label>Chicks sourced outside<input type="number" name="outside" min="0" max="'+s(request.quantity)+'" step="1" value="'+s(q.offer?.outside||0)+'" required></label>'+
         '<label>Outside cost per chick (KSh, internal)<input type="number" name="outPrice" min="0" step=".01" value="0"></label>'+
+        '<label>Delivery cost estimate (KSh, internal only)<input type="number" name="deliveryEstimate" min="0" step=".01"></label>'+
         '<label>Instructions customer can see<textarea name="instructions" maxlength="300">'+s(q.offer?.instructions||'')+'</textarea></label></div>'+
         '<p><label><input name="supplierConfirmed" type="checkbox"> Supplier has confirmed the quantity if sourcing outside</label></p>'+
         '<p><label><input name="inHand" type="checkbox"> Outside birds are already in hand and the cost entered is final</label></p>'+
-        '<p class="note" id="cq-total"></p><button type="submit">Make quotation available to buyer</button> '+
+        '<p id="cq-list-price" role="status"></p><button type="button" class="secondary" id="cq-apply-list-price" hidden>Use list price</button>'+
+        '<p id="cq-break-even" role="status"></p><p class="note" id="cq-total"></p><button type="submit">Make quotation available to buyer</button> '+
         '<button type="button" class="secondary" id="cq-back">Back to list</button></form>':'')+
        '<div class="scroll"><table><thead><tr><th>Customer / request</th><th>Product and age</th><th>Quantity</th><th>Status</th><th>Action</th></tr></thead>'+
        '<tbody>'+rows.map(r=>{
@@ -88,6 +90,7 @@
      if(form){
        const total=()=>{const p=Number(form.elements.price.value);box.querySelector('#cq-total').textContent=p>0?'Customer total: '+money(p*request.quantity):'Enter the price to see the total.';};
        form.elements.price.oninput=total;total();
+       window.technestusPrepareBreedQuote?.(form,request);
        form.onsubmit=e=>{e.preventDefault();const d=new FormData(form);void change('quote',q.id,q.revision,{
         date:d.get('date'),method:d.get('method'),price:Number(d.get('price')),stock:d.get('stock'),outside:Number(d.get('outside')),
         outPrice:Number(d.get('outPrice')),instructions:d.get('instructions'),supplierConfirmed:form.elements.supplierConfirmed.checked,inHand:form.elements.inHand.checked});};

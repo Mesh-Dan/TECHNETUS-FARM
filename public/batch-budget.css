@@ -1,0 +1,6 @@
+.bb-panel{margin-bottom:12px}.bb-panel>:is(p,div,select){margin-top:8px}.bb-small{color:#605747;font-size:13px}.bb-warn{color:#8a2e24;font-weight:650}
+.bb-metrics,.bb-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,163px),1fr));gap:10px;margin:10px 0}
+.bb-metrics div{display:grid;gap:5px;padding:10px;background:#fff6df;border:1px solid #dfc98d;border-radius:8px}.bb-metrics span{font-size:13px;color:#604b25}.bb-metrics strong{font-size:1.03rem}
+.bb-fields label,.bb-panel>label{display:grid;gap:6px}.bb-panel :is(input,select,textarea){width:100%;min-width:0;font-size:16px}
+.bb-table{border-collapse:collapse;min-width:485px;width:100%}.bb-table :is(td,th){text-align:left;padding:8px;border-bottom:1px solid #e6ddc7}.bb-table thead{background:#f5ebd0}
+.bb-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

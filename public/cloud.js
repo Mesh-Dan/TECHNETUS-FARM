@@ -265,6 +265,7 @@ async function logout() {
   window.technestusResetForecast?.();
   window.technestusResetHatchOrders?.();
   window.technestusResetBatchSales?.();
+  window.technestusResetBatchBudget?.();
   sessionUser = null;
   userProfile = null;
   resetFarmRecords();
@@ -511,7 +512,7 @@ async function refreshFarmRecords(force=false) {
     adoptFarmSnapshot(next);
     const changed = !previous || !farmSame(previous,db);
     setCloudStatus('Shared farm records connected');
-    if (changed && !['communication','users','cash-forecast','hatch-orders','batch-sales'].includes(page)) render();
+    if (changed && !['communication','users','cash-forecast','hatch-orders','batch-sales','batch-budget'].includes(page)) render();
     return true;
   } catch {
     if (farmEpoch === epoch) setCloudStatus(farmSnapshot ? 'Could not refresh; showing last loaded records' : 'Shared records unavailable; no records loaded');
