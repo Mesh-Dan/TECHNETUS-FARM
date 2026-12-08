@@ -221,7 +221,7 @@
       const held=d.bookings.filter(b=>b.stage==='open'&&b.stock===s.key).reduce((n,b)=>n+b.quantity-b.outside,0);
       return '<tr>'+td(s.label)+td(s.quantity)+td(held)+td(Math.max(0,s.quantity-held))+td(Math.max(0,held-s.quantity))+'</tr>';
     }).join('');
-    main.innerHTML='<div class="head"><div><h2>Shared reservations &amp; profit</h2><p>Save bookings once and see them on your other devices.</p></div><div class="toolbar">'+button('Back to Sales','back')+button('Refresh','refresh')+(d&&write()&&!stale&&!ui.stockFilter?button('＋ New booking','new'):'')+'</div></div>'+
+    main.innerHTML='<div class="head"><div><h2>Shared reservations &amp; profit</h2><p>Save bookings once and see them on your other devices.</p></div><div class="toolbar">'+button('Back to Sales','back')+button('Refresh','refresh')+(window.technestusCanOpenQuotations?.()?button('Customer quotations','quotations'):'')+(d&&write()&&!stale&&!ui.stockFilter?button('＋ New booking','new'):'')+'</div></div>'+
       (stale?'<p class="note" role="status">'+safe(ui.error)+'</p>':'')+(ui.stockFilter?'<p class="note">Open pickups for '+safe(d?.stock.find(s=>String(s.key)===ui.stockFilter)?.label||'the scanned bird batch')+'. '+button('Show all reservations','all')+'</p>':'')+(d?'<section class="panel"><h3>Farm stock available for bookings</h3>'+table(['Bird batch','Physically on hand','Reserved','Available','Shortfall'],stocks)+'</section>'+
       '<section class="panel"><h3>Open bookings and recent pickups</h3>'+table(['Customer','Pickup','Chicks','Outsourced','Status','Direct profit','Total collected','Still to collect','Actions'],rows)+'</section>':!stale?'<p role="status">Loading shared bookings…</p>':'');
     main.querySelectorAll('[data-shared]').forEach(el=>{el.onclick=async()=>{
@@ -229,6 +229,7 @@
       if(a==='back'){ui.open=false;ui.stockFilter=null;return render();}
       if(a==='all'){ui.stockFilter=null;return render();}
       if(a==='refresh')return load();
+      if(a==='quotations')return window.technestusOpenQuotations?.();
       if(a==='new')return edit();
       const b=d?.bookings.find(x=>x.id===id);if(!b)return;
       if(a==='details')return details(b);

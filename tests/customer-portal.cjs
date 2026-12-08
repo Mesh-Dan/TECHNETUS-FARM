@@ -84,7 +84,7 @@ async function browser(){
    const token='f'.repeat(64);let req;
    const realHTML=inline(fs.readFileSync(path.join(temp,'index.html'),'utf8'),temp);
    dom=new JSDOM(realHTML,{url:'https://orders.example.test/#'+token,runScripts:'dangerously',beforeParse(w){w.fetch=async(url,opts)=>{
-     req=[String(url),opts];return {ok:true,json:async()=>({order:'TN-MOCK',status:'booked',pickupDate:'2026-12-19',quantity:15,total:1500,deposit:0,received:0,balance:1500,receipts:[],pickupInstructions:'<img src=x> literal'})};
+     if(String(url).endsWith('technestus_customer_quote_guest'))return {ok:true,json:async()=>null};req=[String(url),opts];return {ok:true,json:async()=>({order:'TN-MOCK',status:'booked',pickupDate:'2026-12-19',quantity:15,total:1500,deposit:0,received:0,balance:1500,receipts:[],pickupInstructions:'<img src=x> literal'})};
    };}});
    try{
      await new Promise(r=>setTimeout(r,35));

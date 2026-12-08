@@ -13,6 +13,7 @@
  const method={cash:'Cash',mpesa:'M-Pesa',bank:'Bank'};
  const state={booked:'Booking confirmed',ready:'Ready for pickup',collected:'Collected'};
  let token='',generation=0;
+ const ages=[['1–3 days',1,3],['1 week',7,7],['2 weeks',14,14],['3 weeks',21,21],['About 1 month',28,31],['Other age',0,0]];
  const invalid='This order link is invalid, expired or no longer active. Ask Technestus for a new one.';
  function message(text,again=false){
    document.body.classList.remove('cp-printing');
@@ -33,7 +34,7 @@
    document.body.classList.remove('cp-printing');
    node.innerHTML='<div id="cp-order"><section class="cp-panel"><div class="cp-summary"><h1>Your chick order</h1><span class="cp-status">'+state[order.status]+'</span></div>'+
      '<p><strong>Order:</strong> '+safe(order.order)+'</p><p><strong>Chicks:</strong> '+safe(order.quantity)+'</p>'+
-     '<p><strong>'+(order.status==='collected'?'Collected on':'Planned pickup')+':</strong> '+safe(dates(order.pickupDate))+'</p>'+
+     '<p><strong>'+(order.status==='collected'?(order.delivery?'Fulfilled on':'Collected on'):(order.delivery?'Planned delivery':'Planned pickup'))+':</strong> '+safe(dates(order.status==='collected'?order.pickupDate:(order.deliveryDate||order.pickupDate)))+'</p>'+
      (order.pickupInstructions?'<p class="cp-note"><strong>Pickup instructions</strong><br>'+safe(order.pickupInstructions)+'</p>':'')+'</section>'+
      '<section class="cp-panel"><h2>Payment summary</h2><div class="cp-amounts">'+[
       ['Order total',order.total],['Deposit (net of refunds)',order.deposit],['Received',order.received],['Balance due',order.balance]
@@ -53,19 +54,77 @@
      document.getElementById('cp-print-receipt').focus();
    };
  }
+ function quotation(model,change){
+   const req=model.request, q=model.quote;
+   const ageLabel=req?(req.minAge===req.maxAge?req.minAge+' days':req.minAge+'–'+req.maxAge+' days'):'';
+   const modeLabel=x=>x==='delivery'?'Delivery':'Farm pickup';
+   if(model.status==='accepted'&&model.order){
+     const visible=q?.method==='delivery'?{...model.order,delivery:true,deliveryDate:model.order.pickupDate}:model.order;
+     show(visible);
+     const h=document.querySelector('#cp-order .cp-panel');
+     h?.insertAdjacentHTML('beforeend','<p><strong>Product:</strong> '+safe(req.product)+' · '+safe(ageLabel)+'</p>');
+     return;
+   }
+   node.innerHTML='<section class="cp-panel"><h1>Order / quotation request</h1>'+
+     (model.status==='invited'?'<p>Choose the product and age you want, then request a quotation. This does not reserve chicks.</p>'+
+      '<form id="cp-request" class="cp-form"><label>Your name<input name="customer" maxlength="100" minlength="2" required></label>'+
+      '<label>Product<select name="product" required><option value="">Choose a product</option>'+model.products.map(x=>'<option>'+safe(x)+'</option>').join('')+'</select></label>'+
+      '<label>Chick age<select name="age" required>'+ages.map(([x],i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select></label>'+
+      '<div id="cp-exact-wrap" hidden><label>Exact age in days<input name="days" type="number" min="0" max="365" step="1" value="0"></label></div>'+
+      '<label>Quantity<input name="quantity" type="number" min="1" max="99999" step="1" required></label>'+
+      '<label>How will you receive the order?<select name="method"><option value="pickup">Farm pickup</option><option value="delivery">Delivery</option></select></label>'+
+      '<button type="submit">Request quotation</button></form>':
+      '<p><strong>'+safe(req?.product)+'</strong> · '+safe(ageLabel)+' · '+safe(req?.quantity)+' chicks</p>'+
+      (model.status==='requested'?'<p>Request received. Technestus will check stock or supplier availability. Reopen this same link for the quote.</p>':
+        '<h2>Quotation</h2><p>'+safe(modeLabel(q?.method))+' · '+safe(dates(q?.date))+'</p>'+
+        '<p>Price per chick: '+safe(price(q?.price))+'<br><strong>Total: '+safe(price(q?.total))+'</strong>'+(q?.method==='delivery'?' (delivery included)':'')+'</p>'+
+        (q?.instructions?'<p class="cp-note">'+safe(q.instructions)+'</p>':'')+
+        (model.expired?'<p>This quotation expired. Ask Technestus to update it.</p>':'<p>Stock is held until '+safe(new Date(model.holdUntil).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'}))+' Kenya time.</p><button type="button" id="cp-accept">Confirm this order</button>')))+
+     '<p id="cp-quote-error" role="status"></p><div class="cp-actions"><button type="button" id="cp-quote-refresh">Refresh quotation</button></div></section>';
+   async function next(action,data,button){
+     button.disabled=true;
+     try{
+       const response=await change(action,model.revision,data);
+       if(response?.error){const target=document.getElementById('cp-quote-error');if(target)target.textContent=response.error;return;}
+       if(!response){message(invalid);return;}
+       quotation(response,change);
+     }catch{const target=document.getElementById('cp-quote-error');if(target)target.textContent='Could not confirm the update. Refresh before retrying.';}
+     finally{button.disabled=false;}
+   }
+   const f=document.getElementById('cp-request');
+   if(f){
+     f.elements.age.onchange=()=>{document.getElementById('cp-exact-wrap').hidden=f.elements.age.value!=='5';};
+     f.onsubmit=e=>{e.preventDefault();const a=ages[Number(f.elements.age.value)], custom=Number(f.elements.days.value);
+       void next('submit',{customer:f.elements.customer.value,product:f.elements.product.value,quantity:Number(f.elements.quantity.value),
+         minAge:f.elements.age.value==='5'?custom:a[1],maxAge:f.elements.age.value==='5'?custom:a[2],method:f.elements.method.value},f.querySelector('button'));
+     };
+   }
+   const accept=document.getElementById('cp-accept');if(accept)accept.onclick=()=>{if(confirm('Confirm this order at the quoted total and date?'))void next('accept',{},accept);};
+   const refresh=document.getElementById('cp-quote-refresh');if(refresh)refresh.onclick=()=>void next('read',{},refresh);
+ }
+ async function call(method,body,signal){
+   const c=window.TECHNESTUS_PORTAL_CONFIG,url=new URL('/rest/v1/rpc/'+method,c.url);
+   if(url.protocol!=='https:'||!url.hostname.endsWith('.supabase.co'))throw Error();
+   const res=await fetch(url,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body),
+     credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal});
+   if(!res.ok)throw Error();
+   return res.json();
+ }
+ async function quoteAction(action,revision,data){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+   try{return await call('technestus_customer_quote_guest',{p_token:token,p_action:action,p_revision:revision,p_data:data},controller.signal);}
+   finally{clearTimeout(timer);}
+ }
  async function load(){
    const c=window.TECHNESTUS_PORTAL_CONFIG;
    if(!token||!c?.url||!c?.key){message(invalid);return;}
    const shot=++generation, ctrl=new AbortController(), expires=setTimeout(()=>ctrl.abort(),10000);
    message('Loading your order…');
    try{
-     const url=new URL('/rest/v1/rpc/technestus_customer_order',c.url);
-     if(url.protocol!=='https:'||!url.hostname.endsWith('.supabase.co'))throw Error();
-     const res=await fetch(url,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},
-       body:JSON.stringify({p_token:token}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal});
+     const quote=await quoteAction('read',null,{});
      if(shot!==generation)return;
-     if(!res.ok)throw Error();
-     const order=await res.json();
+     if(quote){quotation(quote,quoteAction);return;}
+     const order=await call('technestus_customer_order',{p_token:token},ctrl.signal);
      if(shot===generation)show(order);
    }catch{if(shot===generation)message('Could not load your order. Check your connection and try again.',true);}
    finally{clearTimeout(expires);}
@@ -80,6 +139,28 @@
      const d={...demoOrder,status:b.dataset.example};
      if(d.status==='collected'){d.received=5000;d.balance=0;d.pickupInstructions='';d.receipts=[...d.receipts,{receipt:'TNP-SAMPLE-2',kind:'pickup',date:d.pickupDate,amount:4000,method:'cash'}];}
      show(d);
+   };
+   const trial=document.querySelector('[data-example="request"]');
+   const mock={status:'invited',revision:0,products:['Improved Kienyeji','Sasso (sample)']};
+   async function simulate(action,rev,body){
+     if(action==='submit'){
+       mock.status='requested';mock.request=body;mock.revision++;
+       document.querySelector('[data-example="quote"]').disabled=false;
+     }else if(action==='accept'&&mock.status==='quoted'){
+       mock.status='accepted';mock.revision++;
+       mock.order={...demoOrder,status:'booked',quantity:mock.request.quantity,total:mock.quote.total,deposit:0,received:0,balance:mock.quote.total,receipts:[]};
+     }
+     return mock;
+   }
+   if(trial)trial.onclick=()=>quotation(mock,simulate);
+   const quote=document.querySelector('[data-example="quote"]');
+   if(quote)quote.onclick=()=>{
+     if(mock.status!=='requested')return;
+     mock.status='quoted';mock.revision++;
+     const price=145;
+     mock.quote={date:'2026-12-19',price,total:mock.request.quantity*price,method:mock.request.method,instructions:'Sample only: pickup or delivery as selected.'};
+     mock.holdUntil=new Date(Date.now()+86400000).toISOString();
+     quote.disabled=true;quotation(mock,simulate);
    };
    show(demoOrder);
  }else if(mode==='live'){

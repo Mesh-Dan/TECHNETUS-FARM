@@ -37,7 +37,7 @@
      return `<div class="hp-cards">${card('Chicks booked',n(t.booked))}${card('Assigned stock + outside in hand',n(t.assigned+t.outsideConfirmed))}
        ${card('Need reassignment / transfer / hatch',n(t.otherStock+t.brooding+t.expected))}${card('Still short after forecast',n(t.uncovered),t.uncovered>0)}</div>
        <section class="panel hp-panel"><h3>Pickups by date</h3>
-       <p>Outside chicks count only when marked in hand. Other stock, Brooding and future hatches are possible cover, not automatic allocations.</p>
+       <p>Outside chicks count only when marked in hand. Other stock, Brooding and future hatches are possible cover, not automatic allocations. Temporary quotation holds are included until the quote expires or the customer confirms.</p>
        ${grid(['Pickup date','Bookings','Chicks booked','Assigned stock','Outside in hand','Other stock','Brooding','Expected hatch','Still short'],p.dates.map(d=>'<tr>'+header(date(d.date)+(d.date<p.now?' · overdue':''))+qty(d.orders)+qty(d.booked)+qty(d.assigned)+qty(d.outsideConfirmed)+qty(d.otherStock)+qty(d.brooding)+qty(d.expected)+qty(d.uncovered,true)+'</tr>'),'No dated pickups in this window.')}
        <details id="hp-details"><summary>Show each booking and its possible sources</summary>
        ${grid(['Pickup','Customer','Chicks','Breed / planned age','Exact age (optional)','Assigned','Outside in hand','Possible alternatives','Still short'],p.details.map(b=>{

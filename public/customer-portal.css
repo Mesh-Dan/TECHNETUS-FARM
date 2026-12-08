@@ -20,3 +20,5 @@ footer{padding:8px 16px 24px;color:var(--muted);text-align:center;font-size:.85r
  .cp-actions,#cp-demo,.cp-meta,button,footer{display:none!important}body,.cp-top,.cp-panel{background:#fff;color:#000}.cp-top{border:0}.cp-brand span{color:#000}.cp-main{padding:0}
  body.cp-printing #cp-order{display:none}.cp-receipt{background:white;border:0}
 }
+
+.cp-form{display:grid;gap:12px}.cp-form label{display:grid;gap:4px;font-weight:650}.cp-form :is(input,select){width:100%;font:inherit;padding:9px;background:#fff;border:1px solid #b8aa8a;border-radius:7px}

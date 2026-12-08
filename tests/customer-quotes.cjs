@@ -1,0 +1,93 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {PGlite}=require('@electric-sql/pglite');
+const {JSDOM}=require('jsdom');
+const uid='10000000-0000-0000-0000-000000000000';
+const base=__dirname+'/../';
+async function sql(){
+ const pg=await PGlite.create();
+ const call=(q,p=[])=>pg.query(q,p).then(r=>r.rows[0]?.x);
+ const staff=(action,id,rev,data={})=>call('select public.technestus_customer_quote_staff($1,$2,$3,$4) x',[action,id,rev,JSON.stringify(data)]);
+ const guest=(t,action='read',rev=null,data={})=>call('select public.technestus_customer_quote_guest($1,$2,$3,$4) x',[t,action,rev,JSON.stringify(data)]);
+ const age=new Date(); age.setUTCDate(age.getUTCDate()-20);const born=age.toISOString().slice(0,10);
+ const date=new Date();date.setUTCDate(date.getUTCDate()+1);const day=date.toISOString().slice(0,10);
+ try{
+  await pg.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);
+   insert into auth.users values ('${uid}');
+   create function auth.uid() returns uuid language sql stable as \$\$select nullif(current_setting('test.id',true),'')::uuid\$\$;
+   create function public.can_module(text,boolean) returns boolean language sql stable as \$\$select current_setting('test.access',true)='edit' OR (current_setting('test.access',true)='view' AND NOT $2)\$\$;
+   create table public.app_records(record_id text,module text,payload jsonb,deleted boolean default false,primary key(module,record_id));
+   create table public.technestus_reservations(id bigint primary key,stage text,version int default 1,payload jsonb,pickup_date date,created_by uuid,updated_by uuid);
+   create table public.technestus_reservation_payments(id bigint,reservation_id bigint,kind text,amount numeric,received_on date,method text);
+   create function public.technestus_reservation_payment_totals(bigint) returns table(deposits numeric,later numeric,last_date date) language sql stable as \$\$select 0::numeric,0::numeric,NULL::date\$\$;
+   create table public.audit_log(actor uuid,module text,record_id text,action text,old_value jsonb,new_value jsonb);
+   insert into public.app_records values ('1','birds','{"batch":"B1","hatchDate":"${born}","breed":"Improved Kienyeji","quantity":80}',false);
+  `);
+  for(const p of ['20261208193000_hatch_order_planner.sql','20261208200000_customer_portal.sql','20261208210000_customer_quotations.sql'])await pg.exec(fs.readFileSync(base+'supabase/migrations/'+p,'utf8'));
+  await pg.exec(`set role authenticated;set test.id='${uid}';set test.access='view';`);
+  await assert.rejects(staff('invite',null,null,{products:['Improved Kienyeji']}),/edit required/);
+  await pg.exec("set test.access='edit';");
+  const a=await staff('invite',null,null,{products:['Improved Kienyeji']});
+  const b=await staff('invite',null,null,{products:['Improved Kienyeji']});
+  const c=await staff('invite',null,null,{products:['Improved Kienyeji']});
+  await pg.exec("set role anon;");
+  await assert.rejects(staff('invite'),/permission denied/);
+  await assert.rejects(pg.query('select * from public.technestus_customer_quotes'),/permission denied/);
+  assert.equal(await guest('f'.repeat(64)),null);
+  assert.equal((await guest(a.token)).status,'invited');
+  const wanted={customer:'Fixture person',product:'Improved Kienyeji',quantity:60,minAge:20,maxAge:23,method:'delivery'};
+  assert.ok((await guest(a.token,'submit',0,{...wanted,product:'Not listed'})).error);
+  assert.equal((await guest(a.token,'submit',0,wanted)).status,'requested');
+  assert.ok((await guest(a.token,'accept',1)).error);
+  await guest(b.token,'submit',0,{...wanted,quantity:40});
+  await guest(c.token,'submit',0,{...wanted,quantity:30});
+  await pg.exec("set role authenticated;");
+  const quote={date:day,method:'delivery',price:160,stock:'1',outside:10,outPrice:90,supplierConfirmed:true,inHand:false,instructions:'Sample dropoff'};
+  await assert.rejects(staff('quote',a.id,1,{...quote,supplierConfirmed:false}),/supplier/);
+  assert.equal((await staff('quote',a.id,1,quote)).ok,true);
+  await assert.rejects(staff('quote',b.id,1,{...quote,outside:0}),/unreserved/);
+  assert.equal((await staff('quote',b.id,1,{...quote,outside:20})).ok,true);
+  const snap=await call('select public.technestus_hatch_order_snapshot() x');
+  assert.equal(snap.bookings.reduce((n,r)=>n+r.count,0),70);
+  await pg.exec('reset role;');
+  await assert.rejects(pg.exec(`insert into public.technestus_reservations(id,stage,payload) values(42,'open','{"stock":"1","quantity":20,"outside":0}')`),/unreserved/);
+  await pg.exec("set role anon;");
+  const offer=await guest(a.token);
+  assert.equal(offer.quote.total,9600);assert.equal(offer.quote.outPrice,undefined);assert.equal(offer.request.customer,undefined);
+  assert.ok((await guest(a.token,'accept',1)).error);
+  const confirmed=await guest(a.token,'accept',2);
+  assert.equal(confirmed.status,'accepted');assert.equal(confirmed.order.balance,9600);
+  const firstOrder=confirmed.order.order;
+  assert.equal((await guest(a.token,'accept',2)).order.order,firstOrder);
+  await pg.exec('reset role;');
+  const rows=(await pg.query('select * from public.technestus_reservations')).rows;
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].payload.outConfirmed,false);
+  assert.equal(rows[0].payload.outPrice,90);
+  await assert.rejects(pg.exec("update public.technestus_reservations set payload=jsonb_set(payload,'{price}',to_jsonb(200))"),/accepted these terms/);
+  assert.equal((await pg.query("select payload->>'quantity' n from public.app_records where record_id='1'")).rows[0].n,'80');
+  await pg.exec(`update public.technestus_customer_quotes set hold_until=now()-interval '1 second' where id=${b.id};set role anon;`);
+  assert.ok((await guest(b.token,'accept',2)).error);
+  await pg.exec('set role authenticated;');
+  assert.equal((await staff('quote',c.id,1,{...quote,outside:0})).ok,true);
+ }finally{await pg.close();}
+}
+async function ui(){
+ const html=fs.readFileSync(base+'dist/customer-portal-preview.html','utf8').replace(/<script src="([^"]+)" defer><\/script>/g,(_,p)=>'<script>'+fs.readFileSync(base+'dist/'+p,'utf8')+'</script>');
+ const dom=new JSDOM(html,{url:'https://technetus-farm-test-technestus.vercel.app/customer-portal-preview.html',runScripts:'dangerously',beforeParse(w){w.confirm=()=>true;}});
+ try{
+   const d=dom.window.document;
+   d.querySelector('[data-example=request]').click();
+   const f=d.querySelector('#cp-request');f.elements.customer.value='Fixture';f.elements.product.value='Improved Kienyeji';f.elements.age.value='3';f.elements.quantity.value='50';f.elements.method.value='delivery';
+   f.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+   await new Promise(r=>setTimeout(r,15));
+   assert.match(d.querySelector('#cp-body').textContent,/Request received/);
+   d.querySelector('[data-example=quote]').click();
+   assert.match(d.querySelector('#cp-body').textContent,/7,250/);
+   assert.ok(d.querySelector('#cp-accept'));d.querySelector('#cp-accept').click();
+   await new Promise(r=>setTimeout(r,15));
+   assert.match(d.querySelector('#cp-body').textContent,/Booking confirmed/);
+   assert.match(d.querySelector('#cp-body').textContent,/Planned delivery/);
+   assert.match(d.querySelector('#cp-body').textContent,/21 days/);
+ }finally{dom.window.close();}
+}
+(async()=>{await sql();await ui();console.log('PASS: request, staff quote, protected inventory hold, expiry, one-time buyer conversion, attached receipts and preview UI');})().catch(e=>{console.error(e);process.exitCode=1;});
