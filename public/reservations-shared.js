@@ -165,6 +165,13 @@
       }
     };});
   }
+  window.openTechnestusSharedReservations=()=>{
+    if(!canView('sales'))return;
+    if(ui.owner!==sessionUser.id)Object.assign(ui,{owner:sessionUser.id,data:null,error:'',loading:false,writing:false});
+    ui.open=true;
+    go('sales');
+    void load();
+  };
   const oldRender=render;
   render=function(){
     if(ui.owner!==sessionUser?.id)Object.assign(ui,{owner:sessionUser?.id,open:false,data:null,error:'',loading:false,writing:false});
