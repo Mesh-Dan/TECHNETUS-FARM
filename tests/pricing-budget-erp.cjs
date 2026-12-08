@@ -52,6 +52,7 @@ const wait=async fn=>{for(let i=0;i<45;i++){const r=fn();if(r)return r;await new
     assert.equal(w.authOptions.autoRefreshToken,true);
     assert.equal(w.startupAuthLookups,0);
     assert.equal(d.querySelector('#communicationNav'),null);
+    assert.equal(d.querySelector('.erp-menu-search-input'),null);
     assert.equal(w.localStorage.getItem(legacyAuthKey),null);
     assert.equal(w.localStorage.getItem(legacyAuthKey+'-code-verifier'),null);
     assert.equal(w.localStorage.getItem('technestus_erp_v2'),'preserve');
@@ -72,9 +73,18 @@ const wait=async fn=>{for(let i=0;i<45;i++){const r=fn();if(r)return r;await new
     const budget=Array.from(d.querySelectorAll('#nav button')).find(b=>/Batch Budget/i.test(b.textContent));
     assert.ok(budget);budget.click();
     await wait(()=>d.querySelector('#main')?.textContent.includes('Fixture hatch'));
-    const forecast=Array.from(d.querySelectorAll('#nav button')).find(b=>b.textContent==='Weekly Cash Forecast');
-    assert.ok(forecast);
-    forecast.click();
+    const findPage=(term)=>{
+      const input=d.querySelector('.erp-menu-search-input');
+      assert.ok(input);
+      input.value=term;
+      input.dispatchEvent(new w.Event('input',{bubbles:true}));
+      return [...d.querySelectorAll('.erp-menu-search-result')];
+    };
+    assert.deepEqual(findPage('audit trail'),[]);
+    const forecast=findPage('cashflow');
+    assert.equal(forecast.length,1);
+    assert.equal(forecast[0].firstChild.textContent,'Weekly Cash Forecast');
+    forecast[0].click();
     await wait(()=>d.querySelector('#wf-opening'));
     assert.match(d.querySelector('#main').textContent,/No entries yet/);
     const planner=Array.from(d.querySelectorAll('#nav button')).find(b=>b.textContent==='Hatch-to-Orders Planner');

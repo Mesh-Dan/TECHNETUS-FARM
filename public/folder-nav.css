@@ -28,3 +28,14 @@
  #nav[data-menu-open=false]>.erp-folder-list{display:none}
  .erp-menu-folder>summary,.erp-folder-menu .erp-menu-tab{min-height:44px}
 }
+
+.erp-menu-contents{display:grid;gap:6px}
+.erp-menu-contents[hidden],.erp-menu-search-results[hidden]{display:none}
+.erp-menu-search{min-width:0;margin-bottom:2px}
+.erp-menu-search-label{display:grid;gap:4px;font-size:.85rem;font-weight:700;color:var(--erp-nav-ink)}
+#nav .erp-menu-search-input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;padding:8px 10px;border:1px solid #89b571;border-radius:8px;background:#fff;color:var(--erp-nav-ink);font-size:16px}
+#nav .erp-menu-search-input:focus-visible{outline:2px solid var(--erp-nav-green);outline-offset:1px}
+.erp-menu-search-status{font-size:.85rem;color:#426438;padding:6px 2px}
+.erp-menu-search-matches{display:grid;gap:3px;list-style:none;margin:0;padding:0}
+#nav .erp-menu-search-result{flex-direction:column;align-items:flex-start;gap:2px}
+.erp-menu-search-path{font-size:.75rem;font-weight:500;color:inherit;opacity:.85}

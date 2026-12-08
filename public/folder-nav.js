@@ -17,7 +17,26 @@
  const clean=x=>String(x??'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const aliases=new Map(Object.entries(labels).map(([key,v])=>[clean(v),key]));
  for(const [alias,key] of [['bird inventory','birds'],['incubation hatching','hatches'],['data settings','settings'],['users permissions','users'],['financial reports','reports']])if(!aliases.has(alias))aliases.set(alias,key);
+ const searchWords={
+  birds:'chicks broilers inventory live birds',eggs:'fertile eggs egg purchases',hatches:'hatching incubation',
+  sales:'reservations bookings orders pickups payments quotations',customers:'customer list',invoices:'billing',
+  'batch-sales':'batch traceability chick sales batch profit margins', 'batch-budget':'budgets costs expenses variance',
+  'cash-forecast':'cashflow cash flow weekly forecast', 'month-end':'close period',
+  'hatch-orders':'hatch planner order planning',communication:'chat messages',users:'staff roles access',
+  audit:'change history',payables:'accounts payable supplier invoices'
+ };
  const groups=new Map(folders.flatMap(f=>f.items.map((key,i)=>[key,[f.key,i]])));
+ const groupTitles=new Map(folders.map(f=>[f.key,f.title]));
+ function findPages(entries,query){
+   const phrase=clean(query),terms=phrase.split(' ').filter(Boolean);
+   if(!terms.length)return [];
+   return entries.map(e=>{
+     const title=labels[e.key]||e.label, label=clean(title);
+     const folder=groupTitles.get(groups.get(e.key)?.[0])||(e.key==='dashboard'?'':'More');
+     const name=clean(title+' '+e.label+' '+e.key+' '+(searchWords[e.key]||''));
+     return {entry:e,title,folder,name,label,rank:label===phrase?0:label.startsWith(phrase)?1:label.includes(phrase)?2:3};
+   }).filter(x=>terms.every(t=>x.name.includes(t))).sort((a,b)=>a.rank-b.rank||a.title.localeCompare(b.title));
+ }
  const mobile=root.matchMedia?.('(max-width: 850px)');
  const isMobile=()=>mobile?.matches===true;
  const createState=owner=>({owner,route:null,open:new Set(),mobileOpen:false});
@@ -41,12 +60,12 @@
  function focusTarget(menu){
    const e=document.activeElement;
    if(!menu.contains(e))return null;
-   return e.dataset.erpTab?{kind:'tab',value:e.dataset.erpTab}:e.matches('summary')?{kind:'folder',value:e.parentElement.dataset.erpFolder}:
+   return e.matches('.erp-menu-search-input, .erp-menu-search-result')?{kind:'search'}:e.dataset.erpTab?{kind:'tab',value:e.dataset.erpTab}:e.matches('summary')?{kind:'folder',value:e.parentElement.dataset.erpFolder}:
     e.matches('.erp-menu-toggle')?{kind:'toggle'}:null;
  }
  function restore(menu,target){
    if(!target)return;
-   const e=target.kind==='toggle'?menu.querySelector('.erp-menu-toggle'):target.kind==='tab'?
+   const e=target.kind==='toggle'?menu.querySelector('.erp-menu-toggle'):target.kind==='search'?menu.querySelector('.erp-menu-search-input'):target.kind==='tab'?
      [...menu.querySelectorAll('[data-erp-tab]')].find(x=>x.dataset.erpTab===target.value):
      [...menu.querySelectorAll('[data-erp-folder]')].find(x=>x.dataset.erpFolder===target.value)?.querySelector('summary');
    if(e&&(!isMobile()||menu.dataset.menuOpen==='true'||target.kind==='toggle'))e.focus({preventScroll:true});
@@ -67,6 +86,37 @@
    now.textContent=active?(labels[active.key]||active.label):'';
    quick.append(toggle,now);
    const list=document.createElement('div');list.id='erp-folder-list';list.className='erp-folder-list';
+   const search=document.createElement('div');search.className='erp-menu-search';
+   const field=document.createElement('label');field.className='erp-menu-search-label';field.textContent='Find a page';
+   const input=document.createElement('input');input.type='search';input.className='erp-menu-search-input';
+   input.placeholder='Search ERP pages';input.autocomplete='off';input.spellcheck=false;input.setAttribute('aria-controls','erp-menu-results');
+   field.append(input);
+   const results=document.createElement('div');results.id='erp-menu-results';results.className='erp-menu-search-results';results.hidden=true;
+   const status=document.createElement('div');status.className='erp-menu-search-status';status.setAttribute('role','status');
+   const matches=document.createElement('ul');matches.className='erp-menu-search-matches';
+   results.append(status,matches);search.append(field,results);list.append(search);
+   const contents=document.createElement('div');contents.className='erp-menu-contents';list.append(contents);
+   function paint(){
+     const searching=input.value.trim().length>0;
+     contents.hidden=searching;results.hidden=!searching;matches.replaceChildren();
+     if(!searching){status.textContent='';return;}
+     const pages=findPages(entries,input.value);
+     status.textContent=pages.length?pages.length+(pages.length===1?' page found':' pages found'):'No pages found. Try a page name.';
+     for(const {entry,title,folder} of pages){
+       const li=document.createElement('li');
+       const button=document.createElement('button');button.type='button';button.className='erp-menu-tab erp-menu-search-result';
+       button.textContent=title;
+       if(folder){const path=document.createElement('span');path.className='erp-menu-search-path';path.textContent=folder;button.append(path);}
+       if(entry.active)button.setAttribute('aria-current','page');
+       button.addEventListener('click',()=>{input.value='';paint();if(!isMobile())input.focus({preventScroll:true});entry.button.click();});
+       li.append(button);matches.append(li);
+     }
+   }
+   input.addEventListener('input',paint);
+   search.addEventListener('keydown',e=>{
+     if(e.key==='Escape'&&input.value){e.preventDefault();e.stopPropagation();input.value='';paint();input.focus();}
+     if(e.key==='Enter'&&e.target===input&&matches.children.length===1){e.preventDefault();matches.firstElementChild.firstElementChild.click();}
+   });
    function setMobile(open){
      state.mobileOpen=open;toggle.setAttribute('aria-expanded',String(open));menu.dataset.menuOpen=String(open);
    }
@@ -91,7 +141,7 @@
      return b;
    }
    const dashboard=entries.find(e=>e.key==='dashboard');
-   if(dashboard)list.append(tab(dashboard));
+   if(dashboard)contents.append(tab(dashboard));
    const known=entries.filter(e=>groups.has(e.key));
    const ungrouped=entries.filter(e=>e.key!=='dashboard'&&!groups.has(e.key));
    for(const f of [...folders,{key:'more',title:'More'}]){
@@ -106,13 +156,13 @@
      panel.append(summary);
      const inner=document.createElement('div');inner.className='erp-menu-folder-items';
      for(const e of items)inner.append(tab(e));
-     panel.append(inner);list.append(panel);
+     panel.append(inner);contents.append(panel);
      panel.addEventListener('toggle',()=>{if(panel.isConnected){if(panel.open)state.open.add(f.key);else state.open.delete(f.key);}});
    }
    menu.replaceChildren(quick,list);
    restore(menu,priorFocus);
  }
- root.TechnestusFolderNav={mount,createState,focusTarget};
+ root.TechnestusFolderNav={mount,createState,focusTarget,findPages};
  if(typeof nav!=='function'||typeof sessionUser==='undefined')return;
  const previous=nav;
  let state=createState(null);

@@ -36,7 +36,7 @@ function wrapper(narrow){
  const d=wrapper(false),w=d.window,doc=w.document;
  try{
    const q=x=>doc.querySelector(x),all=x=>Array.from(doc.querySelectorAll(x));
-   assert.equal(q('.erp-folder-list').firstElementChild.textContent,'Dashboard');
+   assert.equal(q('.erp-menu-contents').firstElementChild.textContent,'Dashboard');
    assert.deepEqual(all('[data-erp-folder]').map(x=>x.dataset.erpFolder),['farm','sales','money','reports','team','more']);
    assert.equal(all('[data-erp-tab=reports]').length,1);
    assert.equal(q('[data-erp-tab=reports]').textContent,'Reports');
@@ -53,7 +53,19 @@ function wrapper(narrow){
    assert.equal(q('[data-erp-folder=money]').open,true);
    assert.equal(q('.erp-menu-current').textContent,'Weekly Cash Forecast');
    assert.equal(q('#communicationNav').textContent,'Communication');
+   const input=q('.erp-menu-search-input'),type=(value)=>{input.value=value;input.dispatchEvent(new w.Event('input',{bubbles:true}));};
+   type('bird');assert.equal(q('.erp-menu-contents').hidden,true);
+   assert.deepEqual(all('.erp-menu-search-result').map(b=>b.firstChild.textContent),['Bird stock']);
+   assert.equal(q('.erp-menu-search-path').textContent,'Farm & Hatchery');
+   type('reports');assert.equal(all('.erp-menu-search-result').length,1);
+   type('no-such-page');assert.match(q('[role=status]').textContent,/No pages found/);
+   input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+   assert.equal(q('.erp-menu-contents').hidden,false);
+   type('chicks');input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   assert.deepEqual(Array.from(w.visits()),['birds','birds']);
    w.farmRole();
+   const staffInput=q('.erp-menu-search-input');staffInput.value='month-end';staffInput.dispatchEvent(new w.Event('input',{bubbles:true}));
+   assert.equal(all('.erp-menu-search-result').length,0);
    assert.equal(q('[data-erp-folder=money]'),null);
    assert.equal(q('[data-erp-tab=month-end]'),null);
    assert.equal(q('[data-erp-folder=farm]').open,false);
@@ -66,8 +78,8 @@ function wrapper(narrow){
    assert.equal(q('.erp-menu-toggle').getAttribute('aria-expanded'),'false');
    q('.erp-menu-toggle').click();
    assert.equal(q('.erp-menu-toggle').getAttribute('aria-expanded'),'true');
-   q('[data-erp-folder=sales]').open=true;
-   q('[data-erp-tab=sales]').click();
+   const input=q('.erp-menu-search-input');input.value='bookings';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+   q('.erp-menu-search-result').click();
    assert.equal(q('.erp-menu-toggle').getAttribute('aria-expanded'),'false');
    assert.equal(q('.erp-menu-current').textContent,'Sales');
    q('.erp-menu-toggle').click();
