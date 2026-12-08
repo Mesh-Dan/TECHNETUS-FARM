@@ -1,0 +1,20 @@
+.qr-select{width:min(100%,38rem);margin-bottom:.65rem}
+.qr-detail{display:flex;gap:1rem;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:.8rem;border:1px solid #e5ddc8;border-radius:.65rem;background:#fffcf2}
+.qr-detail h4{margin:0 0 .35rem;color:#252525;overflow-wrap:anywhere}
+.qr-detail p{margin:.25rem 0;overflow-wrap:anywhere}
+.qr-label{box-sizing:border-box;width:90mm;max-width:100%;border:1px solid #b99339;border-radius:3mm;padding:3mm;background:#fff;color:#252525;font:12px/1.35 Arial,sans-serif}
+.qr-brand{font-weight:800;border-bottom:1px solid #b99339;letter-spacing:.07em;padding-bottom:1.5mm}
+.qr-label-body{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding-top:1mm}
+.qr-label-copy{overflow-wrap:anywhere;min-width:0}
+.qr-batch-name{display:block;font-size:15px;margin:1.5mm 0}
+.qr-art{flex:0 0 min(34mm,46%);line-height:0;background:#fff}
+.qr-art svg{display:block;width:100%;height:auto}
+.qr-section,.qr-ref,.qr-label small{font-size:10px;color:#3a3121}
+#qrLabelDialog .toolbar{margin:.6rem 0}
+#qrPrintSheet{display:none}
+@media print{
+ body.qr-printing{margin:0!important;background:#fff!important}
+ body.qr-printing>*:not(#qrPrintSheet){display:none!important}
+ body.qr-printing>#qrPrintSheet{display:block!important;color:#000}
+ body.qr-printing .qr-label{width:90mm;max-width:100%;break-inside:avoid;page-break-inside:avoid}
+}

@@ -4,7 +4,7 @@
     (location.hostname === '127.0.0.1' && window.TECHNESTUS_TEST_SHARED === true);
   if (!enabled) return;
 
-  const ui = { open:false, owner:null, data:null, error:'', loading:false, writing:false };
+  const ui = { open:false, owner:null, data:null, error:'', loading:false, writing:false, stockFilter:null };
   const day=()=>{const t=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return t.year+'-'+t.month+'-'+t.day;};
   const money=n=>n===null||n===undefined?'Not calculated':cash(n);
   const cashError=()=> 'The save was not confirmed. Refresh this list before retrying.';
@@ -207,7 +207,8 @@
   function display(main){
     const stale=!!ui.error;
     const d=ui.data;
-    const rows=d?.bookings.map(b=>{
+    const bookings=d?.bookings.filter(b=>!ui.stockFilter||(b.stage==='open'&&String(b.stock)===ui.stockFilter&&Number(b.quantity)>Number(b.outside)));
+    const rows=bookings?.map(b=>{
       const m=b.posted??calc(b);
       return '<tr>'+td(b.customer)+td(b.actualDate||b.date)+td(b.quantity)+td(b.outside)+td(b.stage)+td(money(m?.profit))+td(money(b.paymentSummary?.totalPaid??m?.cash))+td(money(b.paymentSummary?.balance??(b.stage==='closed'&&m?m.revenue-m.cash:null)))+
         '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+
@@ -215,16 +216,17 @@
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.deposits)>0?button('Record refund','refund',b.id):'')+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='closed'&&Number(b.paymentSummary?.balance)>0?button('Record balance payment','balance',b.id):'')+'</td></tr>';
     }).join('');
-    const stocks=d?.stock.map(s=>{
+    const stocks=d?.stock.filter(s=>!ui.stockFilter||String(s.key)===ui.stockFilter).map(s=>{
       const held=d.bookings.filter(b=>b.stage==='open'&&b.stock===s.key).reduce((n,b)=>n+b.quantity-b.outside,0);
       return '<tr>'+td(s.label)+td(s.quantity)+td(held)+td(Math.max(0,s.quantity-held))+td(Math.max(0,held-s.quantity))+'</tr>';
     }).join('');
-    main.innerHTML='<div class="head"><div><h2>Shared reservations &amp; profit</h2><p>Save bookings once and see them on your other devices.</p></div><div class="toolbar">'+button('Back to Sales','back')+button('Refresh','refresh')+(d&&write()&&!stale?button('＋ New booking','new'):'')+'</div></div>'+
-      (stale?'<p class="note" role="status">'+safe(ui.error)+'</p>':'')+(d?'<section class="panel"><h3>Farm stock available for bookings</h3>'+table(['Bird batch','Physically on hand','Reserved','Available','Shortfall'],stocks)+'</section>'+
+    main.innerHTML='<div class="head"><div><h2>Shared reservations &amp; profit</h2><p>Save bookings once and see them on your other devices.</p></div><div class="toolbar">'+button('Back to Sales','back')+button('Refresh','refresh')+(d&&write()&&!stale&&!ui.stockFilter?button('＋ New booking','new'):'')+'</div></div>'+
+      (stale?'<p class="note" role="status">'+safe(ui.error)+'</p>':'')+(ui.stockFilter?'<p class="note">Open pickups for '+safe(d?.stock.find(s=>String(s.key)===ui.stockFilter)?.label||'the scanned bird batch')+'. '+button('Show all reservations','all')+'</p>':'')+(d?'<section class="panel"><h3>Farm stock available for bookings</h3>'+table(['Bird batch','Physically on hand','Reserved','Available','Shortfall'],stocks)+'</section>'+
       '<section class="panel"><h3>Open bookings and recent pickups</h3>'+table(['Customer','Pickup','Chicks','Outsourced','Status','Direct profit','Total collected','Still to collect','Actions'],rows)+'</section>':!stale?'<p role="status">Loading shared bookings…</p>':'');
     main.querySelectorAll('[data-shared]').forEach(el=>{el.onclick=async()=>{
       const a=el.dataset.shared,id=el.dataset.id;
-      if(a==='back'){ui.open=false;return render();}
+      if(a==='back'){ui.open=false;ui.stockFilter=null;return render();}
+      if(a==='all'){ui.stockFilter=null;return render();}
       if(a==='refresh')return load();
       if(a==='new')return edit();
       const b=d?.bookings.find(x=>x.id===id);if(!b)return;
@@ -239,24 +241,25 @@
       }
     };});
   }
-  window.openTechnestusSharedReservations=()=>{
+  window.openTechnestusSharedReservations=(stockId=null)=>{
     if(!canView('sales'))return;
     if(ui.owner!==sessionUser.id)Object.assign(ui,{owner:sessionUser.id,data:null,error:'',loading:false,writing:false});
+    ui.stockFilter=stockId!==null&&/^[1-9][0-9]{0,15}$/.test(String(stockId))?String(stockId):null;
     ui.open=true;
     go('sales');
     void load();
   };
   const oldRender=render;
   render=function(){
-    if(ui.owner!==sessionUser?.id)Object.assign(ui,{owner:sessionUser?.id,open:false,data:null,error:'',loading:false,writing:false});
-    if(page!=='sales'||!canView('sales')){ui.open=false;return oldRender();}
+    if(ui.owner!==sessionUser?.id)Object.assign(ui,{owner:sessionUser?.id,open:false,data:null,error:'',loading:false,writing:false,stockFilter:null});
+    if(page!=='sales'||!canView('sales')){ui.open=false;ui.stockFilter=null;return oldRender();}
     const main=document.getElementById('main');
     if(ui.open){nav();return display(main);}
     const r=oldRender();
     const bar=main.querySelector('.head .toolbar');
     if(bar){
       const btn=document.createElement('button');btn.type='button';btn.textContent='Shared reservations';
-      btn.onclick=()=>{ui.open=true;render();load();};bar.prepend(btn);
+      btn.onclick=()=>{ui.stockFilter=null;ui.open=true;render();load();};bar.prepend(btn);
     }
     return r;
   };
