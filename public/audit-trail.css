@@ -1,0 +1,6 @@
+.audit-diff{min-width:480px;table-layout:fixed}
+.audit-diff th{width:23%}
+.audit-diff td{vertical-align:top;padding-top:.65rem}
+.audit-diff pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:0}
+#auditStatus{margin:0 0 .75rem;color:#5e574c}
+#main #auditFilter .toolbar{margin-top:.8rem}

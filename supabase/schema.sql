@@ -54,6 +54,7 @@ create policy audit_read on public.audit_log for select to authenticated using(p
 -- No direct browser INSERT/UPDATE/DELETE on records or profiles. All writes go through controlled RPC.
 revoke all on public.profiles from anon;
 revoke all on public.app_records from anon;
+revoke insert, update, delete, truncate on public.app_records from public, authenticated;
 revoke all on public.audit_log from anon,authenticated;
 grant select on public.profiles to authenticated;
 grant select on public.app_records to authenticated;
@@ -77,7 +78,7 @@ begin
    next_version:=1;
    insert into public.app_records(module,record_id,payload,deleted,version,updated_by) values(p_module,p_record_id,p_payload,p_deleted,1,auth.uid());
  end if;
- insert into public.audit_log(actor,module,record_id,action,old_value,new_value) values(auth.uid(),p_module,p_record_id,case when p_deleted then 'delete' when found then 'update' else 'create' end,previous.payload,p_payload);
+ insert into public.audit_log(actor,module,record_id,action,old_value,new_value) values(auth.uid(),p_module,p_record_id,case when p_deleted then 'delete' when previous.module is not null then 'update' else 'create' end,previous.payload,p_payload);
  return jsonb_build_object('status','ok','version',next_version);
 end; $$;
 revoke all on function public.apply_record_change(text,text,jsonb,boolean,integer) from public;
