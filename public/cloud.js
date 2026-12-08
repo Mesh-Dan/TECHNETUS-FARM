@@ -263,6 +263,7 @@ async function activateUser(user) {
 async function logout() {
   window.technestusResetChat?.();
   window.technestusResetForecast?.();
+  window.technestusResetHatchOrders?.();
   sessionUser = null;
   userProfile = null;
   resetFarmRecords();
@@ -509,7 +510,7 @@ async function refreshFarmRecords(force=false) {
     adoptFarmSnapshot(next);
     const changed = !previous || !farmSame(previous,db);
     setCloudStatus('Shared farm records connected');
-    if (changed && !['communication','users','cash-forecast'].includes(page)) render();
+    if (changed && !['communication','users','cash-forecast','hatch-orders'].includes(page)) render();
     return true;
   } catch {
     if (farmEpoch === epoch) setCloudStatus(farmSnapshot ? 'Could not refresh; showing last loaded records' : 'Shared records unavailable; no records loaded');

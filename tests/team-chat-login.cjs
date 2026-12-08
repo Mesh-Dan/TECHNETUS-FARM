@@ -14,8 +14,8 @@ const fixture=`
       async signOut({scope}){window.signOutScope=scope;return {error:null};}
     },
     from(table){const q={select(cols){if(table==='profiles')checkedProfile=cols.includes('full_name');return q},eq(){return q},in(){return q},order(){return q},
-      async range(){return {data:[]}},async single(){return {data:{id:mockUser.id,full_name:checkedProfile?'Amina Wekesa':undefined,active:true,role:'employee',permissions:{accounting:{read:true,write:true}}}}}};return q;},
-    async rpc(method){if(method==='technestus_cash_plan_read')return {data:{version:0,body:null}};if(method==='team_chat_history')return {data:[{id:'c4c92ecc-02b8-4992-9c09-b77fc6d036b4',sender_id:mockUser.id,sender_name:'Amina Wekesa',message:'Test entry',created_at:new Date().toISOString()}]};return {data:[]};},
+      async range(){return {data:[]}},async single(){return {data:{id:mockUser.id,full_name:checkedProfile?'Amina Wekesa':undefined,active:true,role:'employee',permissions:{accounting:{read:true,write:true},farm:{read:true},sales:{read:true}}}}}};return q;},
+    async rpc(method){if(method==='technestus_hatch_order_snapshot')return {data:{today:'2026-12-08',stock:[],brooding:[],hatches:[],bookings:[]}};if(method==='technestus_cash_plan_read')return {data:{version:0,body:null}};if(method==='team_chat_history')return {data:[{id:'c4c92ecc-02b8-4992-9c09-b77fc6d036b4',sender_id:mockUser.id,sender_name:'Amina Wekesa',message:'Test entry',created_at:new Date().toISOString()}]};return {data:[]};},
     channel(){const q={on(){return q},subscribe(){return q}};return q;},removeChannel(){}
   });}};
 `;
@@ -69,6 +69,11 @@ const wait=async fn=>{for(let i=0;i<45;i++){const r=fn();if(r)return r;await new
     forecast.click();
     await wait(()=>d.querySelector('#wf-opening'));
     assert.match(d.querySelector('#main').textContent,/No entries yet/);
+    const planner=Array.from(d.querySelectorAll('#nav button')).find(b=>b.textContent==='Hatch-to-Orders Planner');
+    assert.ok(planner);
+    planner.click();
+    await wait(()=>d.querySelector('#hp-options'));
+    assert.match(d.querySelector('#main').textContent,/No dated pickups/);
     d.querySelector('#communicationNav').click();
     const message=await wait(()=>d.querySelector('.tc-sender'));
     assert.match(message.textContent,/Amina Wekesa/);
