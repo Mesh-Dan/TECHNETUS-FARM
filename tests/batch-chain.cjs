@@ -1,0 +1,63 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {PGlite}=require('@electric-sql/pglite');
+const admin='10000000-0000-4000-8000-000000000001',reader='10000000-0000-4000-8000-000000000002';
+async function run(){
+ const db=new PGlite();
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;
+ create table auth.users(id uuid primary key);
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.user',true),'')::uuid$$;
+ insert into auth.users values('${admin}'),('${reader}');`);
+ await db.exec(fs.readFileSync('supabase/schema.sql','utf8').replace('create extension if not exists pgcrypto;',''));
+ await db.exec(`insert into public.profiles(id,email,full_name,role,permissions) values
+ ('${admin}','owner@example.invalid','Sample owner','super_admin','{}'),
+ ('${reader}','reader@example.invalid','Sample reader','employee','{"farm":{"read":true,"write":false}}');`);
+ for(const f of ['20261208000000_shared_reservations.sql','20261208010000_require_audited_farm_writes.sql','20261208020000_reservation_payments.sql','20261208030000_batch_chain.sql'])
+   await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
+ const sql=async(q,p=[])=>(await db.query(q,p)).rows;
+ const out=async(q,p)=>(await sql(q,p))[0].out;
+ const d=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+ const login=async(id,role='authenticated')=>{await db.exec('reset role');await db.query("select set_config('test.user',$1,false)",[id]);await db.exec('set role '+role);};
+ const save=(m,id,x,v=null,d=false)=>out('select public.apply_record_change($1,$2,$3,$4,$5) as out',[m,String(id),x,d,v]);
+ const move=(id,from,src,to,qty,date,place,saleable=null,eggs=null,other=null)=>out('select public.technestus_move_chicks($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as out',[id,from,String(src),to,qty,date,place,saleable,eggs,other]);
+ const read=()=>out('select public.technestus_batch_chain_read() as out');
+ const pull=async(m,id)=>(await sql('select payload,version from public.app_records where module=$1 and record_id=$2',[m,String(id)]))[0];
+ await login(admin);
+ await save('eggs',11,{id:11,batch:'Batch A',unitCost:28,quantity:100,date:d(-30)});
+ const h={id:22,batch:'Batch A',breed:'Improved Kienyeji',eggBatchId:11,eggsSet:100,hatched:84,actualHatchDate:d(-6)};
+ await save('hatches',22,h);
+ const first=()=>move(101,'hatches',22,'brooding',60,d(-6),'Brooder 1',80,null,200);
+ assert.deepEqual((await Promise.all([first(),first()])).map(x=>x.cost),[2250,2250]);
+ assert.equal((await pull('brooding',101)).payload.current,60);
+ assert.equal((await move(102,'hatches',22,'birds',20,d(-6),'House 1')).cost,750);
+ await assert.rejects(move(103,'hatches',22,'birds',1,d(-6),'House 1'),/Not enough saleable/);
+ const history=await read();
+ assert.equal(history.basis[0].saleable,80);assert.equal(history.basis[0].moved,80);assert.equal(history.basis[0].eggCost,2800);
+ await assert.rejects(save('hatches',22,{...h,hatched:50},1),/linked chick movements/);
+ let b=await pull('brooding',101);
+ const update={...b.payload,current:55,feedCost:200,medCost:40};
+ await save('brooding',101,update,b.version);
+ assert.equal((await move(104,'brooding',101,'birds',25,d(-3),'House 2')).cost,1131.82);
+ assert.equal((await pull('brooding',101)).payload.current,30);
+ assert.equal((await move(105,'brooding',101,'birds',30,d(-2),'House 2')).cost,1358.18);
+ assert.equal((await pull('brooding',101)).payload.current,0);
+ const stock=await pull('birds',104);
+ assert.equal(stock.payload.hatchDate,d(-6));assert.equal(stock.payload.chainHatchId,'22');assert.equal(stock.payload.unitCost,45.2728);
+ await assert.rejects(save('birds',104,{...stock.payload,unitCost:1},stock.version),/identity and cost/);
+ const booking={customer:'Sample buyer',date:d(-1),stock:'104',quantity:10,price:100,outside:0,eggs:0,eggPrice:0,hatchCosts:0,hatchTransport:0,expectedRate:0,hatched:null,saleable:null,outPrice:0,outTransport:0,outOther:0,selling:0,pickupCash:0,deposit:0,target:null,expenses:[],confirmCosts:true,outConfirmed:false};
+ const change=(a,id,v=null,p=null,day=null)=>out('select public.technestus_reservation_change($1,$2,$3,$4,$5) as out',[a,id,v,p,day]);
+ assert.equal((await change('create',201,null,booking)).version,1);
+ const dep=await out('select public.technestus_record_reservation_payment($1,$2,$3,$4,$5,$6,$7,$8) as out',[201,3001,'deposit',50,'mpesa','SAMPLE-BATCH',d(-2),1]);
+ assert.equal(dep.version,2);
+ assert.equal((await change('close',201,2,{pickupCash:200,paymentMethod:'cash'},d(-1))).saleId,'201');
+ const sale=(await pull('sales',201)).payload;
+ assert.equal(sale.cogs,452.73);assert.equal(sale.farmStockId,'104');assert.equal(sale.farmHatchId,'22');assert.equal(sale.farmChicksSold,10);
+ assert.equal(sale.paid,250);assert.equal(sale.balance,750);assert.equal(sale.directOrderProfit,547.27);
+ assert.equal((await pull('birds',104)).payload.quantity,15);
+ assert.equal((await sql("select count(*)::int as n from public.audit_log where module='batch_movements'"))[0].n,4);
+ await login(reader);
+ assert.equal((await read()).recent.length,4);
+ await assert.rejects(move(110,'hatches',22,'birds',1,d(-1),'House 3'),/Not authorized/);
+ await login('','anon');await assert.rejects(read,/permission denied/);
+ await db.close();console.log('Batch DB checks passed: split moves, no duplicate stock, carry costs, flock margin, deposits and auditing.');
+}
+run().catch(e=>{console.error(e);process.exit(1);});

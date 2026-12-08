@@ -8,7 +8,18 @@
   const day=()=>{const t=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return t.year+'-'+t.month+'-'+t.day;};
   const money=n=>n===null||n===undefined?'Not calculated':cash(n);
   const cashError=()=> 'The save was not confirmed. Refresh this list before retrying.';
-  const calc=b=>window.technestusReservationEstimate(b);
+  const linkedUnit=b=>{
+    if(!canView('birds')||!b.stock)return null;
+    const row=db.birds.find(x=>String(x.id)===String(b.stock)&&x.chainMovementId);
+    return row&&Number.isFinite(Number(row.unitCost))?Number(row.unitCost):null;
+  };
+  const calc=b=>{
+    const m=window.technestusReservationEstimate(b),unit=linkedUnit(b);
+    if(!m||unit===null||m.own===0||b.stage==='closed')return m;
+    const r=n=>Math.round((n+Number.EPSILON)*100)/100;
+    const ownCost=r(m.own*unit),total=r(ownCost+m.outCost+m.selling),profit=r(m.revenue-total);
+    return {...m,ownCost,total,profit,percentage:m.revenue>0?r(profit/m.revenue*100):null,compareOwn:r(m.revenue-r(b.quantity*unit)-m.selling)};
+  };
   const safe=n=>esc(String(n??''));
   const td=v=>'<td>'+safe(v)+'</td>';
   const button=(name,event,id='')=>'<button type="button" data-shared="'+event+'" data-id="'+safe(id)+'">'+safe(name)+'</button>';
@@ -28,7 +39,7 @@
     }catch{if(owner===sessionUser?.id)ui.error='Could not refresh shared reservations.';}
     finally{if(owner===sessionUser?.id){ui.loading=false;if(ui.open&&page==='sales'&&!document.getElementById('modal')?.classList.contains('show'))render();}}
   }
-  const errors=['Not enough farm birds','Pickup using farm birds','Enter the actual hatch','Enter an actual pickup','Confirm that outsourced','Confirm the actual costs','Cash collected cannot','The selected bird batch','Review the quantities','Enter a customer','Choose the farm','Enter valid price','Enter valid expense','Enter valid whole','Advance deposits','Sale number conflict','Choose how the pickup payment','Choosing a farm batch','Record the deposit refund','The revised order amount','Pickup cannot be dated','Pickup payment plus deposits'];
+  const errors=['Not enough farm birds','Pickup using farm birds','Enter the actual hatch','This linked bird batch','Enter an actual pickup','Confirm that outsourced','Confirm the actual costs','Cash collected cannot','The selected bird batch','Review the quantities','Enter a customer','Choose the farm','Enter valid price','Enter valid expense','Enter valid whole','Advance deposits','Sale number conflict','Choose how the pickup payment','Choosing a farm batch','Record the deposit refund','The revised order amount','Pickup cannot be dated','Pickup payment plus deposits'];
   async function mutate(action,id,version,details,pickup){
     if(!write()||!ui.data||!sessionUser||ui.writing)return {message:'A write is already running or you cannot edit Sales.'};
     const owner=sessionUser.id;ui.writing=true;
@@ -49,7 +60,7 @@
     if(!m)return '<p class="muted">Fill in the quantity and the sourcing costs to see a margin.</p>';
     const row=(l,v)=>'<tr>'+td(l)+td(v)+'</tr>';
     return table(['Item','Amount'],
-      row('Order value',money(m.revenue))+row('Farm bird cost',money(m.ownCost))+row('Outsourced bird cost',money(m.outCost))+
+      row('Order value',money(m.revenue))+row(linkedUnit(b)!==null?'Farm bird cost carried from Bird Stock':'Farm bird cost',money(m.ownCost))+row('Outsourced bird cost',money(m.outCost))+
       row('Delivery and other direct selling costs',money(m.selling))+
       row(b.stage==='closed'?'Direct profit on sale':'Estimated direct profit',money(m.profit))+
       row('Profit margin',m.percentage===null?'—':m.percentage+'%')+
@@ -160,7 +171,7 @@
       const stock=ui.data.stock.find(s=>s.key===x.stock);
       const reserved=ui.data.bookings.filter(o=>o.id!==b.id&&o.stage==='open'&&o.stock===x.stock).reduce((n,o)=>n+o.quantity-o.outside,0);
       f.querySelector('#shr-stockHint').textContent=stock?stock.quantity+' on hand · '+reserved+' on other open bookings · '+Math.max(0,stock.quantity-reserved)+' available before this order'+(m&&m.own>stock.quantity-reserved?' · Check outsourcing shortfall.':'.'):'Use a farm batch for birds you plan to supply yourself.';
-      f.querySelector('#shr-totals').innerHTML=result(x,m);
+      f.querySelector('#shr-totals').innerHTML=(linkedUnit(x)!==null?'<p class="note">This linked batch carries a verified movement cost. The farm portion of the sale will use that cost; no need to re-enter the hatch figures.</p>':'')+result(x,m);
     }
     f.oninput=show;f.onclick=e=>{const k=e.target.closest('[data-shared]');if(k?.dataset.shared==='expense'){addExpense();show();}if(k?.dataset.shared==='remove-expense'){k.parentElement.remove();show();}};
     f.onsubmit=async e=>{
