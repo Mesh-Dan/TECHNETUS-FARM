@@ -6,6 +6,7 @@
 let supabaseClient = null;
 let sessionUser = null;
 let userProfile = null;
+let loginPending = false;
 
 const MODULES = [
   "dashboard",
@@ -96,51 +97,84 @@ function hideLogin() {
   }
 }
 
-async function init() {
-  try {
-    const config = window.TECHNESTUS_CONFIG;
-
-    if (!config?.supabaseUrl || !config?.supabaseKey) {
-      throw new Error(
-        "Supabase URL or publishable key is missing."
-      );
-    }
-
-    if (!window.supabase?.createClient) {
-      throw new Error(
-        "Supabase JavaScript library is not loaded."
-      );
-    }
-
-    supabaseClient = window.supabase.createClient(
-      config.supabaseUrl,
-      config.supabaseKey
-    );
-
-    setCloudStatus("Supabase configured");
-
-    const { data, error } =
-      await supabaseClient.auth.getUser();
-
-    if (error || !data?.user) {
-      showLogin();
-      return;
-    }
-
-    await activateUser(data.user);
-
-  } catch (error) {
-    console.error("ERP startup error:", error);
-
-    setCloudStatus("Connection error");
-    showAuthError(error.message);
-    showLogin();
+function resetSignInFields() {
+  const form = document.getElementById("loginForm");
+  if (!form) return;
+  form.reset();
+  for (const field of [form.elements.email, form.elements.password]) {
+    if (!field) continue;
+    field.value = "";
+    field.readOnly = true;
+    // Start blank even on password managers that ignore autocomplete until focus.
+    if (document.activeElement === field) field.blur();
   }
 }
 
+function wireSignInForm() {
+  const form = document.getElementById("loginForm");
+  if (!form || form.dataset.manualSignIn) return;
+  form.dataset.manualSignIn = "true";
+  for (const field of [form.elements.email, form.elements.password]) {
+    const enableEntry = () => {
+      if (field.readOnly) {
+        field.value = "";
+        field.readOnly = false;
+      }
+    };
+    field.addEventListener("pointerdown", enableEntry);
+    field.addEventListener("focus", enableEntry);
+  }
+  resetSignInFields();
+}
+
+function forgetLegacyLogin(url) {
+  const ref = new URL(url).hostname.split(".")[0];
+  const key = "sb-" + ref + "-auth-token";
+  // Remove only this project's previous GoTrue credentials, never farm data.
+  try {
+    for (const suffix of ["", "-code-verifier", "-user"]) window.localStorage.removeItem(key + suffix);
+  } catch { /* Storage may be unavailable; the current client does not use it. */ }
+}
+
+async function init() {
+  wireSignInForm();
+  showLogin();
+  try {
+    const config = window.TECHNESTUS_CONFIG;
+    if (!config?.supabaseUrl || !config?.supabaseKey) throw new Error("Supabase URL or publishable key is missing.");
+    if (!window.supabase?.createClient) throw new Error("Supabase JavaScript library is not loaded.");
+
+    forgetLegacyLogin(config.supabaseUrl);
+    supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
+      auth: {
+        persistSession: false,
+        detectSessionInUrl: false,
+        autoRefreshToken: true
+      }
+    });
+    // There is intentionally no getUser/getSession on startup. A fresh page
+    // always waits for a manual sign-in, while the current page can stay usable.
+    setCloudStatus("Sign-in required");
+  } catch (error) {
+    setCloudStatus("Connection error");
+    showAuthError(error.message);
+  }
+}
+
+// Do not restore a signed-in ERP from the back/forward cache.
+window.addEventListener("pagehide", event => {
+  if (event.persisted) {
+    resetSignInFields();
+    showLogin();
+  }
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) window.location.reload();
+});
+
 async function login(event) {
   event.preventDefault();
-
+  if (loginPending || sessionUser) return;
   showAuthError("");
 
   if (!supabaseClient) {
@@ -153,13 +187,19 @@ async function login(event) {
   const form = event.target;
   const email = form.elements.email.value.trim();
   const password = form.elements.password.value;
+  if (!email || !password || form.elements.email.readOnly || form.elements.password.readOnly) {
+    showAuthError("Enter your own email and password to sign in.");
+    return;
+  }
 
   const button = form.querySelector(
     'button[type="submit"]'
   );
 
+  loginPending = true;
   button.disabled = true;
   button.textContent = "Signing in...";
+  form.elements.password.value = "";
 
   try {
     const { data, error } =
@@ -175,11 +215,12 @@ async function login(event) {
     }
 
     await activateUser(data.user);
+    resetSignInFields();
 
   } catch (error) {
-    console.error("Login error:", error);
     showAuthError(error.message);
   } finally {
+    loginPending = false;
     button.disabled = false;
     button.textContent = "Sign in";
   }
@@ -193,7 +234,7 @@ async function activateUser(user) {
     .single();
 
   if (error || !data) {
-    await supabaseClient.auth.signOut();
+    await supabaseClient.auth.signOut({scope:"local"});
 
     throw new Error(
       "Your account has no ERP profile. " +
@@ -202,7 +243,7 @@ async function activateUser(user) {
   }
 
   if (!data.active) {
-    await supabaseClient.auth.signOut();
+    await supabaseClient.auth.signOut({scope:"local"});
 
     throw new Error("Your account is disabled.");
   }
@@ -229,9 +270,16 @@ async function logout() {
   if (main) main.replaceChildren();
   const navEl = document.getElementById('nav');
   if (navEl) navEl.replaceChildren();
+  resetSignInFields();
+  showAuthError("");
   showLogin();
   setCloudStatus("Signed out");
-  if (supabaseClient) await supabaseClient.auth.signOut();
+  loginPending = true;
+  try {
+    if (supabaseClient) await supabaseClient.auth.signOut({scope:"local"});
+  } finally {
+    loginPending = false;
+  }
 }
 
 async function changePassword() {

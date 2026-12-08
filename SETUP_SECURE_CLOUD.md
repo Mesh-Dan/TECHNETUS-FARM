@@ -11,7 +11,7 @@ This is the next-stage **deployment package**, not an already-hosted service. It
 ```sql
 insert into public.profiles (id,email,full_name,role,active,permissions)
 select id,email,'Technestus Super Administrator','super_admin',true,'{}'::jsonb
-from auth.users where email='onokad418@gmail.com';
+from auth.users where email='your-admin@example.com';
 ```
 
 5. Under Authentication settings, disable public email signups. The initial admin is created through the Supabase dashboard, and subsequent staff accounts through the protected Admin screen.
@@ -76,13 +76,13 @@ The previous offline ERP and this secure app use different browser data scopes. 
 The earlier ERP's accounting calculations are preliminary. This upgrade adds account protection and shared storage, but does not make the books automatically audited, fully reconciled, or compliant with all financial reporting requirements. The original approved Technestus logo is not included in this package.
 
 ## Owner-specific first login
-Your sole Super Admin email is **onokad418@gmail.com**. This package does not contain a password. In Supabase Authentication > Users, create/invite this email and use Supabase's secure password setup or recovery process to choose a NEW strong password. Do not reuse a password previously shared in chat.
+Replace **your-admin@example.com** in the examples with the email assigned to the sole Super Admin. This package does not contain a password. In Supabase Authentication > Users, create/invite this email and use Supabase's secure password setup or recovery process to choose a NEW strong password. Do not reuse a password previously shared in chat.
 
 **IMPORTANT:** If you have already run an older database schema, do not rerun the full CREATE POLICY script. Apply the role migration in the SQL editor instead:
 ```sql
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('super_admin','admin','employee'));
-update public.profiles set role='super_admin' where email='onokad418@gmail.com';
+update public.profiles set role='super_admin' where email='your-admin@example.com';
 create unique index if not exists one_super_admin on public.profiles ((role)) where role='super_admin';
 create or replace function public.is_admin() returns boolean language sql stable security definer set search_path = '' as $$
  select exists(select 1 from public.profiles p where p.id=auth.uid() and p.active and p.role in ('super_admin','admin'));
