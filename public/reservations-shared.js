@@ -28,7 +28,7 @@
     }catch{if(owner===sessionUser?.id)ui.error='Could not refresh shared reservations.';}
     finally{if(owner===sessionUser?.id){ui.loading=false;if(ui.open&&page==='sales'&&!document.getElementById('modal')?.classList.contains('show'))render();}}
   }
-  const errors=['Not enough farm birds','Pickup using farm birds','Enter the actual hatch','Enter an actual pickup','Confirm that outsourced','Confirm the actual costs','Cash collected cannot','The selected bird batch','Review the quantities','Enter a customer','Choose the farm','Enter valid price','Enter valid expense','Enter valid whole','Advance deposits','Sale number conflict','Choose how the pickup payment','Choosing a farm batch'];
+  const errors=['Not enough farm birds','Pickup using farm birds','Enter the actual hatch','Enter an actual pickup','Confirm that outsourced','Confirm the actual costs','Cash collected cannot','The selected bird batch','Review the quantities','Enter a customer','Choose the farm','Enter valid price','Enter valid expense','Enter valid whole','Advance deposits','Sale number conflict','Choose how the pickup payment','Choosing a farm batch','Record the deposit refund','The revised order amount','Pickup cannot be dated','Pickup payment plus deposits'];
   async function mutate(action,id,version,details,pickup){
     if(!write()||!ui.data||!sessionUser||ui.writing)return {message:'A write is already running or you cannot edit Sales.'};
     const owner=sessionUser.id;ui.writing=true;
@@ -53,14 +53,72 @@
       row('Delivery and other direct selling costs',money(m.selling))+
       row(b.stage==='closed'?'Direct profit on sale':'Estimated direct profit',money(m.profit))+
       row('Profit margin',m.percentage===null?'—':m.percentage+'%')+
-      (b.stage==='closed'?row('Cash collected at pickup',money(m.cash))+row('Balance due',money(m.revenue-m.cash)):'')+
+      (b.paymentSummary?row(b.stage==='closed'?'Deposit applied':'Deposit held (not a sale)',money(b.paymentSummary.deposits))+
+      (b.stage==='closed'?row('Payment at pickup',money(b.paymentSummary.pickup))+row('Later payments',money(b.paymentSummary.later))+
+        row('Total collected',money(b.paymentSummary.totalPaid))+row('Balance due',money(b.paymentSummary.balance)):row('Still to collect on order',money(b.paymentSummary.balance))):
+      b.stage==='closed'?row('Cash collected at pickup',money(m.cash))+row('Balance due',money(m.revenue-m.cash)):'')+
       row('Comparison: hatch the whole order',money(m.compareOwn))+
       row('Comparison: outsource the whole order',money(m.compareOut)));
   }
   function details(b){
     const m=calc(b);
     openModal('Reservation details','<p><strong>'+safe(b.customer)+'</strong> · '+safe(b.stage)+'</p><p>Pickup: '+safe(b.actualDate||b.date)+' · Last changed by '+safe(b.updatedBy||'—')+(b.updatedAt?' on '+safe(new Date(b.updatedAt).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})):'')+'</p>'+
-      (b.saleId?'<p>Posted Sales record: '+safe(b.saleId)+'. No separate sale needs to be entered.</p>':'')+result(b,m&&b.posted?{...m,...b.posted}:m));
+      (b.saleId?'<p>Posted Sales record: '+safe(b.saleId)+'. No separate sale needs to be entered.</p>':'')+result(b,m&&b.posted?{...m,...b.posted}:m)+(ui.data?.paymentsEnabled?'<section class="panel"><h3>Deposit and balance history</h3><div id="shr-paymentHistory" role="status">Loading payment history…</div></section>':''));
+    if(ui.data?.paymentsEnabled)void history(b);
+  }
+  const paymentLabel={deposit:'Deposit received',refund:'Deposit refund recorded',balance:'Balance payment received'};
+  const methodLabel={cash:'Cash',mpesa:'M-Pesa',bank:'Bank transfer'};
+  const paymentErrors=['Enter a valid amount','This payment does not match','Payment date cannot','Deposit would exceed','Refund would exceed',
+    'Balance payment cannot','Payment would exceed','That payment reference'];
+  async function history(b){
+    const box=document.querySelector('#shr-paymentHistory'), owner=sessionUser?.id;
+    const active=()=>owner===sessionUser?.id&&canView('sales')&&page==='sales'&&box?.isConnected&&document.getElementById('modal')?.classList.contains('show');
+    try {
+      const {data,error}=await supabaseClient.rpc('technestus_reservation_payment_history',{p_booking:b.id});
+      if(!active())return;
+      if(error||!Array.isArray(data))throw Error('Unable to load payment history');
+      box.innerHTML=data.length?table(['Date','Entry','Method','Reference','Amount'],
+        data.map(r=>'<tr>'+td(r.received_on)+td(paymentLabel[r.kind]||r.kind)+td(methodLabel[r.method]||r.method)+td(r.reference)+td(money(r.amount))+'</tr>').join('')):
+        '<p>No separate deposits, refunds or balance payments recorded.</p>';
+    } catch {if(active())box.textContent='Could not load payment history. Reopen the booking to retry.';}
+  }
+  function payment(b,kind){
+    if(!write()||!ui.data?.paymentsEnabled||ui.error)return;
+    const owner=sessionUser.id, paymentId=String(uid()), summary=b.paymentSummary;
+    if(!summary||!['deposit','refund','balance'].includes(kind))return;
+    const maximum=kind==='refund'?summary.deposits:summary.balance;
+    if(Number(maximum)<=0)return;
+    const title=kind==='deposit'?'Record deposit':kind==='refund'?'Record deposit refund':'Record balance payment';
+    openModal(title,'<form id="sharedPayment"><p><strong>'+safe(b.customer)+'</strong> · '+safe(title)+'</p>'+
+      '<p>'+safe(kind==='refund'?'Record a refund you already made. This does not send money.':'Record money you actually received. This does not initiate a payment.')+'</p>'+
+      '<p>Maximum now: <strong>'+safe(money(maximum))+'</strong></p><div class="fields">'+
+      input('date','Actual payment or refund date',day(),'date','required')+
+      input('amount','Amount (KSh)','','number','required min="0.01" step="0.01" max="'+safe(maximum)+'"')+
+      '<div class="field"><label for="shr-paymethod">Method</label><select name="method" id="shr-paymethod" required><option value="">Select method</option>'+
+      Object.entries(methodLabel).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></div>'+
+      input('reference','M-Pesa code, bank reference or cash receipt number','','text','required maxlength="120"')+
+      '</div><p role="alert" id="shr-paymentError"></p><button type="submit" id="shr-savePayment">'+safe(title)+'</button></form>');
+    const f=document.querySelector('#sharedPayment');
+    const button=f.querySelector('#shr-savePayment'), err=f.querySelector('#shr-paymentError');
+    f.onsubmit=async e=>{
+      e.preventDefault();if(owner!==sessionUser?.id||!write()||ui.writing)return;
+      const amount=f.elements.amount.valueAsNumber, ref=f.elements.reference.value.trim(), method=f.elements.method.value,date=f.elements.date.value;
+      if(!Number.isFinite(amount)||amount<=0||amount>Number(maximum)||!ref||!method||!date)return err.textContent='Enter an amount within the balance, plus the date, method and reference.';
+      ui.writing=true;button.disabled=true;err.textContent='';
+      let saved=false;
+      try{
+        const {data,error}=await supabaseClient.rpc('technestus_record_reservation_payment',{p_booking:b.id,p_id:paymentId,p_kind:kind,p_amount:amount,p_method:method,p_reference:ref,p_date:date,p_version:b.version});
+        if(owner!==sessionUser?.id)return;
+        if(data?.status==='conflict')return err.textContent='This booking changed on another device. Close the form, refresh, and check its payment history before retrying.';
+        if(error||data?.status!=='ok')return err.textContent=paymentErrors.some(x=>error?.message?.startsWith(x))?error.message:cashError();
+        saved=true;
+      }catch{if(owner===sessionUser?.id)err.textContent=cashError();}
+      finally{if(owner===sessionUser?.id){ui.writing=false;button.disabled=false;}}
+      if(saved&&owner===sessionUser?.id){
+        closeModal();await refreshFarmRecords(true);await load();
+        const next=ui.data?.bookings.find(x=>x.id===b.id);if(next&&owner===sessionUser?.id)details(next);
+      }
+    };
   }
   function edit(b){
     if(!write())return;
@@ -119,8 +177,8 @@
     if(!write())return;
     const owner=sessionUser.id;
     openModal('Confirm full pickup','<form id="sharedPickup"><p>Confirm the customer has collected all '+safe(b.quantity)+' chicks. The ERP will record one sale and deduct the farm-sourced chicks together. Before closing, check that the bird costs have been entered in inventory; delivery expenses are not automatically posted to Accounting.</p>'+
-      input('picked','Actual pickup date',day(),'date','required')+num('collected','Cash collected at pickup (KSh; 0 if unpaid)',0)+'<div class="field"><label for="shr-method">Payment method</label><select id="shr-method" name="method"><option value="">Select if a payment was received</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank transfer</option></select></div>'+
-      '<p class="note">Do not re-enter an earlier deposit here. Advance deposits need separate accounting treatment and are not supported by this first shared release.</p><p id="shr-pickError" role="alert"></p><button>Confirm pickup and record sale</button></form>');
+      (b.paymentSummary?'<p>Deposit held: <strong>'+safe(money(b.paymentSummary.deposits))+'</strong> · Still to collect before pickup payment: <strong>'+safe(money(b.paymentSummary.balance))+'</strong></p>':'')+input('picked','Actual pickup date',day(),'date','required')+num('collected','Cash collected at pickup (KSh; 0 if unpaid)',0)+'<div class="field"><label for="shr-method">Payment method</label><select id="shr-method" name="method"><option value="">Select if a payment was received</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank transfer</option></select></div>'+
+      (ui.data.paymentsEnabled?'<p class="note">The recorded deposit is applied automatically. Enter only the new payment received at pickup.</p>':'<p class="note">Do not re-enter an earlier deposit here.</p>')+'<p id="shr-pickError" role="alert"></p><button>Confirm pickup and record sale</button></form>');
     const f=document.querySelector('#sharedPickup');
     f.onsubmit=async e=>{
       e.preventDefault();if(owner!==sessionUser?.id)return;
@@ -140,8 +198,11 @@
     const d=ui.data;
     const rows=d?.bookings.map(b=>{
       const m=b.posted??calc(b);
-      return '<tr>'+td(b.customer)+td(b.actualDate||b.date)+td(b.quantity)+td(b.outside)+td(b.stage)+td(money(m?.profit))+td(money(m?.cash))+
-        '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+'</td></tr>';
+      return '<tr>'+td(b.customer)+td(b.actualDate||b.date)+td(b.quantity)+td(b.outside)+td(b.stage)+td(money(m?.profit))+td(money(b.paymentSummary?.totalPaid??m?.cash))+td(money(b.paymentSummary?.balance??(b.stage==='closed'&&m?m.revenue-m.cash:null)))+
+        '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+
+        (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.balance)>0?button('Record deposit','deposit',b.id):'')+
+        (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.deposits)>0?button('Record refund','refund',b.id):'')+
+        (!stale&&write()&&d.paymentsEnabled&&b.stage==='closed'&&Number(b.paymentSummary?.balance)>0?button('Record balance payment','balance',b.id):'')+'</td></tr>';
     }).join('');
     const stocks=d?.stock.map(s=>{
       const held=d.bookings.filter(b=>b.stage==='open'&&b.stock===s.key).reduce((n,b)=>n+b.quantity-b.outside,0);
@@ -149,7 +210,7 @@
     }).join('');
     main.innerHTML='<div class="head"><div><h2>Shared reservations &amp; profit</h2><p>Save bookings once and see them on your other devices.</p></div><div class="toolbar">'+button('Back to Sales','back')+button('Refresh','refresh')+(d&&write()&&!stale?button('＋ New booking','new'):'')+'</div></div>'+
       (stale?'<p class="note" role="status">'+safe(ui.error)+'</p>':'')+(d?'<section class="panel"><h3>Farm stock available for bookings</h3>'+table(['Bird batch','Physically on hand','Reserved','Available','Shortfall'],stocks)+'</section>'+
-      '<section class="panel"><h3>Open bookings and recent pickups</h3>'+table(['Customer','Pickup','Chicks','Outsourced','Status','Direct profit','Cash collected','Actions'],rows)+'</section>':!stale?'<p role="status">Loading shared bookings…</p>':'');
+      '<section class="panel"><h3>Open bookings and recent pickups</h3>'+table(['Customer','Pickup','Chicks','Outsourced','Status','Direct profit','Total collected','Still to collect','Actions'],rows)+'</section>':!stale?'<p role="status">Loading shared bookings…</p>':'');
     main.querySelectorAll('[data-shared]').forEach(el=>{el.onclick=async()=>{
       const a=el.dataset.shared,id=el.dataset.id;
       if(a==='back'){ui.open=false;return render();}
@@ -157,8 +218,10 @@
       if(a==='new')return edit();
       const b=d?.bookings.find(x=>x.id===id);if(!b)return;
       if(a==='details')return details(b);
+      if(['deposit','refund','balance'].includes(a))return payment(b,a);
       if(a==='edit')return edit(b);
       if(a==='pickup')return pickup(b);
+      if(a==='cancel'&&Number(b.paymentSummary?.deposits)>0)return alert('Record the deposit refund before cancelling this booking.');
       if(a==='cancel'&&confirm('Cancel this booking and release its reserved birds?')){
         const r=await mutate('cancel',id,b.version);
         if(r.message)alert(r.message);else await load();

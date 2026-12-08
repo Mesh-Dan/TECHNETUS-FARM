@@ -160,7 +160,7 @@
       const offset=dr?t.cr:t.dr;
       const group=offset==='1300'?'investing':
         ['2100','2200','3000','3100'].includes(offset)?'financing':
-        ['1100','1200','1400','4000','4100','5000','5100','5200','5300','5400','5500','5600','5800','2110'].includes(offset)||t.source==='Expense'?'operating':'review';
+        ['1100','1200','1400','4000','4100','5000','5100','5200','5300','5400','5500','5600','5800','2110','2160'].includes(offset)||t.source==='Expense'?'operating':'review';
       flows[group]+=(dr?1:-1)*cc(t.amount);
       if(group==='review')reviewCount++;
     }
