@@ -1,0 +1,186 @@
+(() => {
+  'use strict';
+  const enabled = location.hostname === 'technetus-farm.vercel.app' ||
+    (location.hostname === '127.0.0.1' && window.TECHNESTUS_TEST_SHARED === true);
+  if (!enabled) return;
+
+  const ui = { open:false, owner:null, data:null, error:'', loading:false, writing:false };
+  const day=()=>{const t=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return t.year+'-'+t.month+'-'+t.day;};
+  const money=n=>n===null||n===undefined?'Not calculated':cash(n);
+  const cashError=()=> 'The save was not confirmed. Refresh this list before retrying.';
+  const calc=b=>window.technestusReservationEstimate(b);
+  const safe=n=>esc(String(n??''));
+  const td=v=>'<td>'+safe(v)+'</td>';
+  const button=(name,event,id='')=>'<button type="button" data-shared="'+event+'" data-id="'+safe(id)+'">'+safe(name)+'</button>';
+  const table=(cols,rows)=>'<div class="scroll"><table><thead><tr>'+cols.map(c=>'<th scope="col">'+safe(c)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+cols.length+'" class="empty">No entries.</td></tr>')+'</tbody></table></div>';
+  const write=()=>canWrite('sales');
+  async function load(){
+    if(ui.loading||!ui.open||!sessionUser||!canView('sales'))return;
+    const owner=sessionUser.id;ui.loading=true;
+    try{
+      const {data,error}=await supabaseClient.rpc('technestus_reservations_read');
+      if(owner!==sessionUser?.id)return;
+      if(error||!Array.isArray(data?.bookings)||!Array.isArray(data?.stock)){
+        ui.error=error?.code==='PGRST202'?'Shared reservations aren’t activated on the database yet. The trial does not upload records.':'Could not refresh shared reservations. Check your connection and try again.';
+        return;
+      }
+      ui.data=data;ui.error='';
+    }catch{if(owner===sessionUser?.id)ui.error='Could not refresh shared reservations.';}
+    finally{if(owner===sessionUser?.id){ui.loading=false;if(ui.open&&page==='sales'&&!document.getElementById('modal')?.classList.contains('show'))render();}}
+  }
+  const errors=['Not enough farm birds','Pickup using farm birds','Enter the actual hatch','Enter an actual pickup','Confirm that outsourced','Confirm the actual costs','Cash collected cannot','The selected bird batch','Review the quantities','Enter a customer','Choose the farm','Enter valid price','Enter valid expense','Enter valid whole','Advance deposits','Sale number conflict','Choose how the pickup payment','Choosing a farm batch'];
+  async function mutate(action,id,version,details,pickup){
+    if(!write()||!ui.data||!sessionUser||ui.writing)return {message:'A write is already running or you cannot edit Sales.'};
+    const owner=sessionUser.id;ui.writing=true;
+    try{
+      const {data,error}=await supabaseClient.rpc('technestus_reservation_change',{p_action:action,p_id:id,p_version:version??null,p_details:details??null,p_pickup:pickup??null});
+      if(owner!==sessionUser?.id)return {message:'Your account changed.'};
+      if(data?.status==='conflict')return {message:'This booking changed on another device. Close the form, refresh and reopen it.'};
+      if(error||data?.status!=='ok')return {message:errors.some(e=>error?.message?.startsWith(e))?error.message:cashError()};
+      return data;
+    }catch{return {message:cashError()};}
+    finally{if(owner===sessionUser?.id)ui.writing=false;}
+  }
+  const input=(name,label,value,type='number',attrs='')=>'<div class="field"><label for="shr-'+name+'">'+safe(label)+'</label><input id="shr-'+name+'" name="'+name+'" type="'+type+'" value="'+safe(value)+'" '+attrs+'></div>';
+  const whole=(n,l,v)=>input(n,l,v,'number','min="0" step="1"');
+  const num=(n,l,v)=>input(n,l,v,'number','min="0" step="0.01"');
+  const check=(n,l,v)=>'<label><input type="checkbox" name="'+n+'" style="width:auto" '+(v?'checked':'')+'> '+safe(l)+'</label>';
+  function result(b,m){
+    if(!m)return '<p class="muted">Fill in the quantity and the sourcing costs to see a margin.</p>';
+    const row=(l,v)=>'<tr>'+td(l)+td(v)+'</tr>';
+    return table(['Item','Amount'],
+      row('Order value',money(m.revenue))+row('Farm bird cost',money(m.ownCost))+row('Outsourced bird cost',money(m.outCost))+
+      row('Delivery and other direct selling costs',money(m.selling))+
+      row(b.stage==='closed'?'Direct profit on sale':'Estimated direct profit',money(m.profit))+
+      row('Profit margin',m.percentage===null?'—':m.percentage+'%')+
+      (b.stage==='closed'?row('Cash collected at pickup',money(m.cash))+row('Balance due',money(m.revenue-m.cash)):'')+
+      row('Comparison: hatch the whole order',money(m.compareOwn))+
+      row('Comparison: outsource the whole order',money(m.compareOut)));
+  }
+  function details(b){
+    const m=calc(b);
+    openModal('Reservation details','<p><strong>'+safe(b.customer)+'</strong> · '+safe(b.stage)+'</p><p>Pickup: '+safe(b.actualDate||b.date)+' · Last changed by '+safe(b.updatedBy||'—')+(b.updatedAt?' on '+safe(new Date(b.updatedAt).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})):'')+'</p>'+
+      (b.saleId?'<p>Posted Sales record: '+safe(b.saleId)+'. No separate sale needs to be entered.</p>':'')+result(b,m&&b.posted?{...m,...b.posted}:m));
+  }
+  function edit(b){
+    if(!write())return;
+    b??={id:String(uid()),stage:'open',date:day(),outside:0,eggs:0,eggPrice:0,expectedRate:0,hatchCosts:0,hatchTransport:0,outPrice:0,outTransport:0,outOther:0,selling:0,expenses:[]};
+    const exists=!!b.version, owner=sessionUser.id;
+    const stockOptions=ui.data.stock.map(s=>'<option value="'+safe(s.key)+'" '+(s.key===b.stock?'selected':'')+'>'+safe(s.label)+(s.breed?' · '+safe(s.breed):'')+' · '+safe(s.quantity)+' on hand</option>').join('');
+    const formHtml='<form id="sharedBooking"><div class="fields">'+
+      input('customer','Customer or booking reference',b.customer,'text','required maxlength="120"')+
+      input('date','Planned pickup',b.date,'date','required')+whole('quantity','Chicks ordered',b.quantity)+num('price','Selling price per chick (KSh)',b.price)+
+      '<div class="field"><label for="shr-stock">Farm bird batch</label><select name="stock" id="shr-stock"><option value="">Choose if using farm birds</option>'+stockOptions+'</select></div>'+
+      whole('outside','Chicks sourced outside',b.outside)+'</div><p class="note" id="shr-stockHint"></p>'+
+      '<details class="panel" open><summary><strong>Farm hatch costs</strong></summary><div class="fields">'+whole('eggs','Eggs set',b.eggs)+num('eggPrice','Price per egg (KSh)',b.eggPrice)+num('expectedRate','Expected hatch rate %',b.expectedRate)+
+      whole('hatched','Actual chicks hatched (leave blank if unknown)',b.hatched)+whole('saleable','Actual saleable chicks',b.saleable)+num('hatchCosts','Hatch and rearing costs',b.hatchCosts)+num('hatchTransport','Hatch-lot transport',b.hatchTransport)+'</div></details>'+
+      '<details class="panel" open><summary><strong>Outsourced chicks</strong></summary><div class="fields">'+num('outPrice','Purchase price per chick (KSh)',b.outPrice)+num('outTransport','Supplier pickup transport',b.outTransport)+num('outOther','Other direct acquisition costs',b.outOther)+'</div>'+check('outConfirmed','Outsourced chicks are physically in hand and have a final purchase price.',b.outConfirmed)+'</details>'+
+      '<details class="panel" open><summary><strong>Order expenses</strong></summary>'+num('selling','Customer delivery cost',b.selling)+'<div id="shr-exps"></div>'+button('＋ Add expense','expense')+'</details>'+
+      check('confirmCosts','I’ve checked that the selling price and cost figures are actual.',b.confirmCosts)+
+      '<div id="shr-totals"></div><p role="alert" id="shr-error"></p><button type="submit">Save booking</button></form>';
+    openModal(exists?'Edit shared booking':'New shared booking',formHtml);
+    const f=document.querySelector('#sharedBooking'), expenses=f.querySelector('#shr-exps');
+    let count=0;
+    function addExpense(x={}){
+      if(expenses.children.length>=30)return;
+      const n=++count,div=document.createElement('div');div.className='fields';
+      div.innerHTML=input('exName'+n,'Expense description',x.name,'text','required maxlength="120"')+num('exAmt'+n,'Expense amount (KSh)',x.amount)+button('Remove','remove-expense');
+      expenses.append(div);
+    }
+    (b.expenses||[]).forEach(addExpense);
+    function read(){
+      const val=n=>f.elements.namedItem(n).value.trim();
+      const nval=n=>val(n)===''?0:f.elements.namedItem(n).valueAsNumber;
+      return {customer:val('customer'),date:val('date'),stock:val('stock'),pickupCash:0,deposit:0,target:null,
+        ...Object.fromEntries(['quantity','price','outside','eggs','eggPrice','expectedRate','hatchCosts','hatchTransport','outPrice','outTransport','outOther','selling'].map(n=>[n,nval(n)])),
+        hatched:val('hatched')===''?null:nval('hatched'),saleable:val('saleable')===''?null:nval('saleable'),
+        confirmCosts:f.elements.confirmCosts.checked,outConfirmed:f.elements.outConfirmed.checked,
+        expenses:[...expenses.children].map(r=>{const [name,n]=r.querySelectorAll('input');return {name:name.value.trim(),amount:n.value===''?0:n.valueAsNumber};})};
+    }
+    function show(){
+      const x=read(),m=calc(x);
+      const stock=ui.data.stock.find(s=>s.key===x.stock);
+      const reserved=ui.data.bookings.filter(o=>o.id!==b.id&&o.stage==='open'&&o.stock===x.stock).reduce((n,o)=>n+o.quantity-o.outside,0);
+      f.querySelector('#shr-stockHint').textContent=stock?stock.quantity+' on hand · '+reserved+' on other open bookings · '+Math.max(0,stock.quantity-reserved)+' available before this order'+(m&&m.own>stock.quantity-reserved?' · Check outsourcing shortfall.':'.'):'Use a farm batch for birds you plan to supply yourself.';
+      f.querySelector('#shr-totals').innerHTML=result(x,m);
+    }
+    f.oninput=show;f.onclick=e=>{const k=e.target.closest('[data-shared]');if(k?.dataset.shared==='expense'){addExpense();show();}if(k?.dataset.shared==='remove-expense'){k.parentElement.remove();show();}};
+    f.onsubmit=async e=>{
+      e.preventDefault();if(owner!==sessionUser?.id)return;
+      const x=read(),m=calc(x),err=f.querySelector('#shr-error');
+      if(!x.customer||!x.date||!m||x.price<=0||m.own&&!x.stock)return err.textContent='Add a customer, pickup date, price, and valid chick quantities and costs.';
+      const r=await mutate(exists?'edit':'create',b.id,b.version,x);
+      if(r.message)return err.textContent=r.message;
+      closeModal();await load();
+    };
+    show();
+  }
+  function pickup(b){
+    if(!write())return;
+    const owner=sessionUser.id;
+    openModal('Confirm full pickup','<form id="sharedPickup"><p>Confirm the customer has collected all '+safe(b.quantity)+' chicks. The ERP will record one sale and deduct the farm-sourced chicks together. Before closing, check that the bird costs have been entered in inventory; delivery expenses are not automatically posted to Accounting.</p>'+
+      input('picked','Actual pickup date',day(),'date','required')+num('collected','Cash collected at pickup (KSh; 0 if unpaid)',0)+'<div class="field"><label for="shr-method">Payment method</label><select id="shr-method" name="method"><option value="">Select if a payment was received</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank transfer</option></select></div>'+
+      '<p class="note">Do not re-enter an earlier deposit here. Advance deposits need separate accounting treatment and are not supported by this first shared release.</p><p id="shr-pickError" role="alert"></p><button>Confirm pickup and record sale</button></form>');
+    const f=document.querySelector('#sharedPickup');
+    f.onsubmit=async e=>{
+      e.preventDefault();if(owner!==sessionUser?.id)return;
+      const n=f.elements.collected.valueAsNumber,err=f.querySelector('#shr-pickError');
+      if(!Number.isFinite(n)||n<0)return err.textContent='Enter the actual amount collected, including 0 if unpaid.';
+      const r=await mutate('close',b.id,b.version,{pickupCash:n,paymentMethod:f.elements.method.value},f.elements.picked.value);
+      if(r.message)return err.textContent=r.message;
+      closeModal();
+      await refreshFarmRecords(true);
+      await load();
+      const next=ui.data?.bookings.find(x=>x.id===b.id&&x.stage==='closed');
+      if(next&&owner===sessionUser?.id)details(next);
+    };
+  }
+  function display(main){
+    const stale=!!ui.error;
+    const d=ui.data;
+    const rows=d?.bookings.map(b=>{
+      const m=b.posted??calc(b);
+      return '<tr>'+td(b.customer)+td(b.actualDate||b.date)+td(b.quantity)+td(b.outside)+td(b.stage)+td(money(m?.profit))+td(money(m?.cash))+
+        '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+'</td></tr>';
+    }).join('');
+    const stocks=d?.stock.map(s=>{
+      const held=d.bookings.filter(b=>b.stage==='open'&&b.stock===s.key).reduce((n,b)=>n+b.quantity-b.outside,0);
+      return '<tr>'+td(s.label)+td(s.quantity)+td(held)+td(Math.max(0,s.quantity-held))+td(Math.max(0,held-s.quantity))+'</tr>';
+    }).join('');
+    main.innerHTML='<div class="head"><div><h2>Shared reservations &amp; profit</h2><p>Save bookings once and see them on your other devices.</p></div><div class="toolbar">'+button('Back to Sales','back')+button('Refresh','refresh')+(d&&write()&&!stale?button('＋ New booking','new'):'')+'</div></div>'+
+      (stale?'<p class="note" role="status">'+safe(ui.error)+'</p>':'')+(d?'<section class="panel"><h3>Farm stock available for bookings</h3>'+table(['Bird batch','Physically on hand','Reserved','Available','Shortfall'],stocks)+'</section>'+
+      '<section class="panel"><h3>Open bookings and recent pickups</h3>'+table(['Customer','Pickup','Chicks','Outsourced','Status','Direct profit','Cash collected','Actions'],rows)+'</section>':!stale?'<p role="status">Loading shared bookings…</p>':'');
+    main.querySelectorAll('[data-shared]').forEach(el=>{el.onclick=async()=>{
+      const a=el.dataset.shared,id=el.dataset.id;
+      if(a==='back'){ui.open=false;return render();}
+      if(a==='refresh')return load();
+      if(a==='new')return edit();
+      const b=d?.bookings.find(x=>x.id===id);if(!b)return;
+      if(a==='details')return details(b);
+      if(a==='edit')return edit(b);
+      if(a==='pickup')return pickup(b);
+      if(a==='cancel'&&confirm('Cancel this booking and release its reserved birds?')){
+        const r=await mutate('cancel',id,b.version);
+        if(r.message)alert(r.message);else await load();
+      }
+    };});
+  }
+  const oldRender=render;
+  render=function(){
+    if(ui.owner!==sessionUser?.id)Object.assign(ui,{owner:sessionUser?.id,open:false,data:null,error:'',loading:false,writing:false});
+    if(page!=='sales'||!canView('sales')){ui.open=false;return oldRender();}
+    const main=document.getElementById('main');
+    if(ui.open){nav();return display(main);}
+    const r=oldRender();
+    const bar=main.querySelector('.head .toolbar');
+    if(bar){
+      const btn=document.createElement('button');btn.type='button';btn.textContent='Shared reservations';
+      btn.onclick=()=>{ui.open=true;render();load();};bar.prepend(btn);
+    }
+    return r;
+  };
+  setInterval(()=>{if(ui.open&&page==='sales'&&!ui.writing&&!document.getElementById('modal')?.classList.contains('show'))load();},12000);
+  const oldEdit=editRecord,oldDelete=removeRecord;
+  editRecord=function(module,id){if(module==='sales'&&db.sales.some(x=>x.id===id&&x.reservation_id))return alert('This sale was posted from Reservations. Do not enter it twice.');return oldEdit(module,id);};
+  removeRecord=function(module,id){if(module==='sales'&&db.sales.some(x=>x.id===id&&x.reservation_id))return alert('A posted reservation sale cannot be deleted from Sales.');return oldDelete(module,id);};
+})();

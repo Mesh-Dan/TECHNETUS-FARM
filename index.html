@@ -391,7 +391,7 @@ if(!db.journals)db.journals=[];if(!db.payables)db.payables=[];if(!db.accountSett
 const acctMap=Object.fromEntries(ACCOUNT_LIST.map(a=>[a[0],a]));
 function jline(date,source,description,dr,cr,amount,reference=''){amount=Number(amount)||0;return amount>0?{date,source,description,dr,cr,amount,reference}:null}
 function operatingJournal(){let out=[];let add=(...args)=>{let v=jline(...args);if(v)out.push(v)};
-for(let r of db.sales){let d=r.date||today();add(d,'Sale',r.item,'1100','4000',r.total,'SALE-'+r.id);add(d,'Sale receipt',r.item,'1010','1100',r.paid,'SALE-'+r.id);add(d,'Cost of sale',r.item,'5000','1200',r.cogs,'SALE-'+r.id)}
+for(let r of db.sales){let d=r.date||today();add(d,'Sale',r.item,'1100','4000',r.total,'SALE-'+r.id);add(d,'Sale receipt',r.item,r.reservation_id&&r.collectionMethod==='cash'?'1000':'1010','1100',r.paid,'SALE-'+r.id);add(d,'Cost of sale',r.item,'5000','1200',r.cogs,'SALE-'+r.id)}
 for(let r of db.expenses){let code=({'Feed':'5100','Medication':'5200','Transport':'5300','Labour':'5400','Utilities':'5500','Rent':'5600','Equipment':'1300'}[r.category]||'5700');add(r.date||today(),'Expense',r.description,code,'1010',r.amount,r.reference)}
 for(let r of db.investments){add(r.receivedDate||today(),'Investment received',r.agreementId,'1010','2100',r.principal,r.agreementId);add(r.receivedDate||today(),'Agreed interest',r.agreementId,'5800','2110',r.interest,r.agreementId)}
 for(let r of db.repayments){add(r.date||today(),'Principal repayment',r.agreementId,'2100','1010',r.principalPaid,r.paymentId);add(r.date||today(),'Interest repayment',r.agreementId,'2110','1010',r.interestPaid,r.paymentId)}
@@ -1623,6 +1623,7 @@ if (currentDay >= 8 && currentDay <= 14) {
 <script src="./ifrs-smes.js"></script>
 <script src="./connected-hatchery.js"></script>
 <script src="./reservations-preview.js"></script>
+<script src="./reservations-shared.js"></script>
 <script>init();</script>
 </body>
 </html>

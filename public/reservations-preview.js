@@ -1,5 +1,6 @@
 (function(D){
 'use strict';
+window.technestusReservationEstimate=D.estimate;
 const EMPTY=()=>({stock:[],bookings:[]});
 const money=x=>x===null||x===undefined?'Not calculated':cash(x);
 const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
