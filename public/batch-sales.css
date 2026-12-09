@@ -6,3 +6,5 @@
 .bst-report{padding:10px 0}.bst-report>p{line-height:1.45}.bst-report>.scroll{overflow:auto}#bst-print-page{display:none}
 @media print{body.bst-printing> :not(#bst-print-page){display:none!important}body.bst-printing #bst-print-page{display:block;color:#000;background:#fff;font:10px Arial,sans-serif}
  #bst-print-page .bst-grid{min-width:0;table-layout:auto}#bst-print-page .bst-grid td,#bst-print-page .bst-grid th{padding:4px}#bst-print-page .scroll{overflow:visible}}
+.bst-review{border-top:4px solid #4f8a3d}.bst-review summary{cursor:pointer;color:#25351b}.bst-review .bst-grid{min-width:440px}.bst-review .scroll{max-width:100%;overflow:auto}.bst-review td{overflow-wrap:anywhere}
+.bst-review .scroll{max-height:18rem}

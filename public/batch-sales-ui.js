@@ -64,8 +64,25 @@
    return (api.can('lot')?button('Receive outsourced batch','lot'):'')+' '+(api.can('sale')?button('Record direct farm sale','sale'):'')+
      ' '+(api.can('alloc')?button('Link supplier lots to a reservation','alloc'):'');
   }
+  function linkReview(){
+   const eggIds=new Set(snapshot.eggs.map(e=>String(e.id)));
+   const missingHatches=snapshot.hatches.filter(h=>!h.egg||!eggIds.has(String(h.egg)));
+   const review=snapshot.saleLinkReview;
+   return '<details class="panel bst-card bst-review" open><summary><strong>Batch links to review</strong></summary>'+
+     '<p>This is a read-only list. Check the original farm records before assigning a batch. Do not record an existing sale again.</p>'+
+     '<h3>Sales recorded outside the linked workflow</h3>'+
+     (review?grid(['Sale date','Recorded item','Quantity','Sale reference'],
+        review.rows.map(r=>tr([r.date||'Not recorded',r.item||'Not recorded',r.qty??'Not recorded',r.record_id])),
+        'No unmatched sales in the records checked.')+
+        (review.limited?'<p class="muted">Only the latest 100 candidate sales were checked.</p>':''):
+        '<p class="muted">The standalone sales check is unavailable here. This does not mean all sales are linked.</p>')+
+     '<p class="muted">These sales still count in Sales and Accounting, not against any specific batch in this report. Non-bird sales may not need a batch.</p>'+
+     '<h3>Hatches without a source egg batch</h3>'+
+     grid(['Hatch batch','Set date','Eggs set','Reason'],missingHatches.map(h=>tr([h.label||h.id,h.set||'Not recorded',h.eggsSet??'Not recorded',
+       h.egg?'Linked egg record not found':'No egg batch selected'])),'Every recorded hatch links to an egg batch.')+'</details>';
+  }
   function overview(){
-   return '<section class="panel bst-card"><h3>Egg batches to sales</h3>'+
+   return linkReview()+'<section class="panel bst-card"><h3>Egg batches to sales</h3>'+
      grid(['Original egg batch','Eggs received','Eggs set','Traced chicks sold','Recorded deaths','Remaining chicks','Sales revenue','Status','Report'],
       summary.groups.map(g=>'<tr>'+[g.label,num(g.received),num(g.set),num(g.sold),num(g.lost),num(g.remaining),money(g.revenue),g.final?(g.lost?'Reconciled':'Sold out'):'Open / reconcile'].map(v=>'<td>'+esc(v)+'</td>').join('')+
        '<td>'+button('Open egg batch','group',g.id)+'</td></tr>'),'No egg batches are recorded.')+'</section>'+
@@ -73,7 +90,7 @@
      grid(['Batch','Source','Saleable / received','Sold','Deaths','Remaining','Direct margin','Report'],
       [...summary.farm,...summary.bought].map(r=>'<tr>'+[r.label,r.kind==='outside'?'Outsourced · '+r.supplier:r.eggLabel||'Farm · no egg link',num(r.capacity),num(r.sold),r.kind==='hatch'?num(r.lost):'—',num(r.remaining),money(r.final?r.finalMargin:r.margin)].map(v=>'<td>'+esc(v)+'</td>').join('')+
        '<td>'+button(r.final?(r.lost?'Final report':'Sold-out report'):'View batch','detail',r.kind+':'+r.key)+'</td></tr>'),'No traced batches yet.')+'</section>'+
-     (summary.legacy.length?'<section class="panel bst-card"><h3>Older or unmatched sales</h3><p>These sales are excluded from batch profit until supported by a verified lot. No historical links were guessed.</p>'+
+     (summary.legacy.length?'<section class="panel bst-card"><h3>Reservations with unmatched bird quantities</h3><p>Only the unmatched quantities shown here are excluded until supported by a verified lot. No historical links were guessed.</p>'+
        grid(['Order','Date','Chicks','Reason'],summary.legacy.map(x=>tr([x.id,x.date,x.qty,x.kind])), '')+'</section>':'');
   }
   function fm(){

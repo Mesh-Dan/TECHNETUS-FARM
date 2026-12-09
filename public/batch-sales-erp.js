@@ -12,7 +12,21 @@
    if(error)throw Error(allowedErrors.some(x=>error?.message?.startsWith(x))?error.message:'Could not verify the update. Check the records before retrying.');
    return data;
  }
- const ui=window.TechnestusBatchSalesUI.make({view:()=>see()&&page===route,can,read:()=>call('technestus_batch_trace_read'),
+ async function read(){
+   const snapshot=await call('technestus_batch_trace_read');
+   if(!see()||!snapshot)return snapshot;
+   // Read only the fields needed for review, through the existing sales permissions.
+   try{
+     const {data,error}=await supabaseClient.from('app_records')
+       .select('record_id,date:payload->>date,item:payload->>item,qty:payload->>quantity')
+       .eq('module','sales').eq('deleted',false).is('payload->>reservation_id',null)
+       .order('payload->>date',{ascending:false,nullsFirst:false}).order('record_id').limit(101);
+     if(error||!Array.isArray(data))return snapshot;
+     const recorded=new Set((snapshot.orders||[]).filter(o=>o.sale!=null).map(o=>String(o.sale)));
+     return {...snapshot,saleLinkReview:{rows:data.slice(0,100).filter(r=>!recorded.has(String(r.record_id))),limited:data.length>100}};
+   }catch{return snapshot;}
+ }
+ const ui=window.TechnestusBatchSalesUI.make({view:()=>see()&&page===route,can,read,
    write:(act,p)=>{if(!can(act))throw Error('Your role cannot make this change.');return call(names[act],p);},
    saleId:()=>String(uid())});
  let owner;
