@@ -1,0 +1,73 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {PGlite}=require('@electric-sql/pglite');
+const ids={admin:'10000000-0000-4000-8000-000000000001',employee:'10000000-0000-4000-8000-000000000002',inactive:'10000000-0000-4000-8000-000000000003'};
+(async()=>{
+ const p=new PGlite();
+ try{
+ await p.exec(`create role anon;create role authenticated; create schema auth; create table auth.users(id uuid primary key);
+  create function auth.uid() returns uuid stable language sql as $$select nullif(current_setting('test.user',true),'')::uuid$$;
+  insert into auth.users values('${ids.admin}'),('${ids.employee}'),('${ids.inactive}');`);
+ await p.exec(fs.readFileSync('supabase/schema.sql','utf8').replace('create extension if not exists pgcrypto;',''));
+ await p.exec(`insert into public.profiles(id,email,role,active) values('${ids.admin}','demo@example.invalid','super_admin',true),
+ ('${ids.employee}','employee@example.invalid','employee',true),('${ids.inactive}','inactive@example.invalid','admin',false);`);
+ await p.exec(fs.readFileSync('supabase/migrations/20261209192140_customer_service_contracts.sql','utf8'));
+ const sql=async(q,args=[]) => (await p.query(q,args)).rows;
+ const out=async(q,args=[]) => (await sql(q,args))[0].out;
+ const act=(a,c,d={})=>out('select public.technestus_service_change($1,$2,$3,$4) as out',[a,c?.id??null,d,c?.version??null]);
+ const read=()=>out('select public.technestus_service_read() as out');
+ const login=async(id,role='authenticated')=>{await p.exec('reset role'); await sql("select set_config('test.user',$1,false)",[id]);await p.exec('set role '+role);};
+ await login('','anon');await assert.rejects(read,/permission denied/);
+ await login(ids.employee);await assert.rejects(read,/administrator access/);await assert.rejects(()=>act('create',null,{}),/administrator access/);
+ await login(ids.inactive);await assert.rejects(read,/administrator access/);
+ await login(ids.admin);assert.deepEqual(await read(),[]);
+ await assert.rejects(()=>sql('select * from technestus_services_private.contracts'),/permission denied/);
+ const original={kind:'hatch',source:'farm_purchase',customer:'Fictional Buyer',contact:'sample@example.invalid',breed:'Sasso',sourceRef:'Demo supplier',
+  quantity:100,eggPrice:30,servicePrice:15,transport:200,upfront:3000,terms:'Balance on collection',startDate:'2026-01-31'};
+ const create=d=>act('create',null,d);
+ await assert.rejects(()=>create({...original,upfront:2999}),/cover all purchased eggs/);
+ await assert.rejects(()=>create({...original,terms:''}),/agreed payment schedule/);
+ await assert.rejects(()=>create({...original,startDate:'2026-02-30'}),/valid calendar date/);
+ await assert.rejects(()=>create({...original,eggPrice:30.001}),/two decimal/);
+ const request={...original,requestId:'10000000-0000-4000-8000-000000000022'};
+ let h=await create(request);
+ assert.equal((await create(request)).id,h.id);
+ await assert.rejects(()=>create({...request,quantity:99}),/different contract details/);
+ assert.equal(h.id,'TCHC-000001');assert.equal(h.batch,'TCHS-000001');
+ assert.equal(h.total,4700);assert.equal(h.eggTotal,3000);assert.equal(h.serviceTotal,1500);
+ assert.equal(h.plannedTransfer,'2026-02-18');assert.equal(h.expectedHatch,'2026-02-21');
+ await assert.rejects(()=>act('start',h,{date:'2026-01-31'}),/must sign/);
+ const stale=h;h=await act('sign',h,{date:'2026-01-25',quantity:1,eggPrice:0});
+ assert.equal(h.total,4700);assert.equal(h.signedDate,'2026-01-25');
+ await assert.rejects(()=>act('start',stale,{date:'2026-01-31'}),/changed on another device/);
+ await assert.rejects(()=>act('start',h,{date:'2026-01-31'}),/upfront/);
+ h=await act('payment',h,{date:'2026-01-30',amount:3000,reference:'Receipt 1'});
+ assert.equal(h.balance,1700);assert.equal(h.payments[0].amount,3000);
+ await assert.rejects(()=>act('payment',h,{date:'2026-01-30',amount:10,reference:'receipt 1'}),/already recorded/);
+ h=await act('start',h,{date:'2026-02-01'});assert.equal(h.plannedTransfer,'2026-02-19');
+ h=await act('transfer',h,{date:'2026-02-19'});
+ await assert.rejects(()=>act('finish',h,{date:'2026-02-18',count:75}),/end date/);
+ await assert.rejects(()=>act('finish',h,{date:'2026-02-22',count:75,saleable:80}),/cannot exceed the number hatched/);
+ h=await act('finish',h,{date:'2026-02-22',count:75,saleable:70});
+ assert.equal(h.saleable,70);assert.equal(h.availableForBrood,70);assert.equal(h.result,75);
+ const brood={kind:'brood',source:'linked_hatch',linkedHatch:h.id,customer:original.customer,contact:original.contact,quantity:40,
+  eggPrice:0,servicePrice:35,transport:0,upfront:0,terms:'Balance on collection',startDate:'2026-02-22',endDate:'2026-03-10'};
+ await assert.rejects(()=>create({...brood,customer:'Different Client'}),/same customer/);
+ await assert.rejects(()=>create({...brood,breed:'Other'}),/breed must match/);
+ await assert.rejects(()=>create({...brood,startDate:'2026-02-21'}),/before the linked hatch/);
+ const a=await create(brood);assert.equal(a.id,'TCBC-000002');assert.equal(a.batch,'TCBSV-000002');
+ assert.equal((await read()).find(r=>r.id===h.id).availableForBrood,30);
+ await assert.rejects(()=>create({...brood,quantity:31}),/unallocated/);
+ await act('cancel',a);
+ assert.equal((await read()).find(r=>r.id===h.id).availableForBrood,70);
+ let b=await create({...brood,quantity:70});b=await act('sign',b,{date:'2026-02-21'});b=await act('start',b,{date:'2026-02-23'});
+ b=await act('finish',b,{date:'2026-03-10',count:65});assert.equal(b.result,65);assert.equal(b.customer,original.customer);
+ let zero=await create({...original,source:'customer_eggs',eggPrice:0,upfront:0});
+ zero=await act('sign',zero,{date:'2026-01-31'});zero=await act('start',zero,{date:'2026-02-01'});
+ zero=await act('finish',zero,{date:'2026-02-22',count:0});
+ assert.equal(zero.result,0);assert.equal(zero.availableForBrood,0);
+ await create({...brood,source:'customer_chicks',linkedHatch:'',customer:'Other demo'});
+ assert.equal((await sql('select count(*)::int as n from public.app_records'))[0].n,0);
+ assert.ok((await sql("select count(*)::int as n from public.audit_log where module='service_contracts'"))[0].n>10);
+ console.log('PASS: server IDs, validation, signatures, staged payments, explicit zero, exclusive allocation, permission gates, audit, no stock or GL writes.');
+ }finally{await p.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
