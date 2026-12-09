@@ -575,7 +575,28 @@ async function queueDiff() {
       }
       throw new Error('Save was not confirmed');
     }
-    if (c.deleted) farmVersions.delete(key); else farmVersions.set(key,Number(data.version));
+    if (typeof ERP_AUTO_BATCH_NUMBERS!=='undefined' && ERP_AUTO_BATCH_NUMBERS && !prior && !c.deleted && ['eggs','hatches','brooding','birds'].includes(c.module)) {
+      // The number is assigned in the database at commit, never predicted on the device.
+      try {
+        const result = await supabaseClient.from('app_records').select('payload,version')
+          .eq('module',c.module).eq('record_id',String(c.id)).eq('deleted',false).single();
+        if (farmEpoch !== epoch || !sessionUser) return false;
+        if (result.error || !result.data?.payload?.batch ||
+            !Number.isSafeInteger(Number(result.data.version)) || Number(result.data.version)<Number(data.version))
+          throw Error('Number not loaded');
+        const index=db[c.module].findIndex(r=>r.id===c.id);
+        if(index<0)throw Error('Record not loaded');
+        db[c.module][index]={...result.data.payload,id:c.id};
+        farmVersions.set(key,Number(result.data.version));
+      } catch {
+        if (farmEpoch !== epoch || !sessionUser) return false;
+        farmVersions.set(key,Number(data.version));
+        farmSnapshot = structuredClone(db);
+        farmNeedsReview = true;
+        setCloudStatus('Saved. Refresh to load the assigned batch number.');
+        return true;
+      }
+    } else if (c.deleted) farmVersions.delete(key); else farmVersions.set(key,Number(data.version));
     farmSnapshot = structuredClone(db);
     setCloudStatus('Saved to shared farm records');
     return true;

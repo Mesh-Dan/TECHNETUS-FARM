@@ -1,0 +1,76 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {PGlite}=require('@electric-sql/pglite');
+const admin='10000000-0000-4000-8000-000000000001', staff='10000000-0000-4000-8000-000000000002';
+const files=['20261208000000_shared_reservations.sql','20261208010000_require_audited_farm_writes.sql','20261208020000_reservation_payments.sql','20261208030000_batch_chain.sql',
+ '20261208040000_month_end_close.sql','20261208193000_hatch_order_planner.sql','20261208200000_customer_portal.sql','20261208210000_customer_quotations.sql','20261208220000_batch_sale_trace.sql'];
+const sql=f=>fs.readFileSync('supabase/migrations/'+f,'utf8');
+const date=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+(async()=>{
+ const db=await PGlite.create();
+ try{
+  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
+  insert into auth.users values('${admin}'),('${staff}');`);
+  await db.exec(fs.readFileSync('supabase/schema.sql','utf8').replace('create extension if not exists pgcrypto;',''));
+  await db.exec(`insert into public.profiles(id,email,full_name,role,permissions) values
+  ('${admin}','owner@example.invalid','Fixture admin','super_admin','{}'),
+  ('${staff}','staff@example.invalid','Staff fixture','employee','{"farm":{"read":true,"write":true}}');`);
+  for(const f of files)await db.exec(sql(f));
+  const get=async(q,p=[])=> (await db.query(q,p)).rows[0]?.x;
+  const login=async(id,role='authenticated')=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id]);await db.exec('set role '+role);};
+  const record=(m,id,p,v=null,deleted=false)=>get('select public.apply_record_change($1,$2,$3,$4,$5) x',[m,String(id),p,deleted,v]);
+  const read=(m,id)=>get('select payload x from public.app_records where module=$1 and record_id=$2',[m,String(id)]);
+  const config=(s,p,n)=>get('select public.technestus_batch_number_config($1,$2,$3) x',[s,p,n]);
+  const receive=(s,ref)=>get('select public.technestus_outside_lot_add($1,$2,$3,$4,$5,$6,$7) x',[s,'Kienyeji',date(-5),date(-3),10,850,ref]);
+  await login(admin);
+  await record('eggs',1,{id:1,batch:'tceg-007',quantity:50,unitCost:28,date:date(-60)});
+  await record('eggs',6,{id:6,batch:'TCEG-008',quantity:5});
+  await record('eggs',6,null,1,true);
+  const older=await receive('Older seller','ORIGINAL');
+  await db.exec('reset role');
+  await db.exec(sql('20261209073000_batch_numbering.sql'));
+  assert.equal(await get("select has_function_privilege('anon','public.technestus_batch_number_config(text,text,integer)','execute') x"),false);
+  assert.equal(await get("select has_table_privilege('authenticated','technestus_batch_no_private.series','select') x"),false);
+  await login(staff);await assert.rejects(config('eggs','AA',20),/Super Admin/);
+  await assert.rejects(get('select public.technestus_numbered_outside_lots() x'),/Farm and Sales/);
+  await record('eggs',11,{id:11,batch:'client suggested number',quantity:25,unitCost:28,date:date(-50)});
+  assert.equal((await read('eggs',11)).batch,'TCEG-009');
+  await record('eggs',12,{id:12,batch:''});
+  assert.equal((await read('eggs',12)).batch,'TCEG-010');
+  await record('eggs',11,{id:11,batch:'attempt to replace',quantity:25,unitCost:28,date:date(-50)},1);
+  assert.equal((await read('eggs',11)).batch,'TCEG-009');
+  await assert.rejects(record('eggs',1,{id:1,batch:'tceg-009'},1),/already assigned/);
+  assert.equal((await read('eggs',1)).batch,'tceg-007');
+  await login(admin);await assert.rejects(config('hatches','TCEG',1),/belongs to another/);
+  await assert.rejects(config('eggs','TCEG',1),/cannot move backward/);
+  assert.equal((await config('eggs','EG',999)).next_no,999);
+  await record('eggs',13,{id:13,batch:''});
+  await record('eggs',14,{id:14,batch:''});
+  assert.equal((await read('eggs',13)).batch,'EG-999');assert.equal((await read('eggs',14)).batch,'EG-1000');
+  await record('eggs',14,{id:14,batch:'EG-1000'},1,true);
+  await record('eggs',15,{id:15,batch:''});assert.equal((await read('eggs',15)).batch,'EG-1001');
+  await record('hatches',21,{id:21,batch:'TCEG-009',breed:'Kienyeji',eggBatchId:11,eggsSet:25,hatched:20,actualHatchDate:date(-22)});
+  const h=await read('hatches',21);assert.equal(h.batch,'TCHT-001');assert.equal(h.eggBatchId,11);
+  const args=[31,'hatches','21','brooding',12,date(-20),'Brooder A',20,null,200];
+  const move=(ar)=>get('select public.technestus_move_chicks($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) x',ar);
+  assert.equal((await move(args)).status,'ok');assert.equal((await move(args)).status,'ok');
+  assert.equal((await read('brooding',31)).batch,'TCBR-001');
+  await move([41,'brooding','31','birds',5,date(-19),'Pen 1',null,null,null]);
+  const b=await read('birds',41);assert.equal(b.batch,'TCBS-001');assert.equal(b.chainHatchId,'21');
+  assert.equal((await read('brooding',31)).current,7);
+  const newer=await receive('New seller','SUPPLIER-005');
+  await assert.rejects(receive('New seller','SUPPLIER-005'),/already uses/);
+  const next=await receive('Second seller','SUPPLIER-006');
+  const outside=await get('select public.technestus_numbered_outside_lots() x');
+  assert.equal(outside.find(r=>r.id===older).batch,null);
+  assert.equal(outside.find(r=>r.id===newer).batch,'TCOS-001');
+  assert.equal(outside.find(r=>r.id===next).batch,'TCOS-002');
+  const trace=await get('select public.technestus_batch_trace_read() x');
+  assert.equal(trace.outside.find(r=>r.id===newer).batchNumber,'TCOS-001');
+  assert.equal(trace.outside.find(r=>r.id===newer).reference,'SUPPLIER-005');
+  assert.equal(trace.stock.find(r=>r.id==='41').label,'TCBS-001');
+  await db.exec('reset role');
+  assert.ok(Number(await get("select count(*) x from public.audit_log where action='batch_number_assigned'"))>=10);
+  console.log('PASS: central batch numbers, older labels, configurable order, permissions, transfer chains, retired codes and outside trace.');
+ }finally{await db.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

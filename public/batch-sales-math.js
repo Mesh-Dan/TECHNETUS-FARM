@@ -59,8 +59,8 @@
    }
    const bought=data.outside.map(l=>{
      const sales=outsideSales.filter(r=>eq(r.lot,l.id)), remaining=Math.max(0,n(l.count)-sum(sales,r=>r.qty));
-     return {...summary({...l,label:'Supplier lot '+l.reference,kind:'outside'},sales,data.expenses.filter(x=>eq(x.lot,l.id)),cents(l.cost),n(l.count),remaining,0,good(l.born)),
-       held:n(l.held),breed:l.breed,received:l.received};
+     return {...summary({...l,label:l.batchNumber||('Supplier lot '+l.reference),kind:'outside'},sales,data.expenses.filter(x=>eq(x.lot,l.id)),cents(l.cost),n(l.count),remaining,0,good(l.born)),
+       held:n(l.held),breed:l.breed,received:l.received,supplierReference:l.reference};
    });
    const groups=data.eggs.map(e=>{
       const sets=farm.filter(r=>eq(r.egg,e.id)), set=sum(sets,h=>h.eggsSet), final=sets.length>0&&n(e.count)===set&&sets.every(h=>h.final);

@@ -273,6 +273,7 @@ main h3 {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="./cloud-config.js"></script>
 <script src="./cloud.js"></script><script>
+const ERP_AUTO_BATCH_NUMBERS=location.hostname==='technetus-farm.vercel.app'||(location.hostname==='localhost'&&window.TECHNESTUS_TEST_NUMBERING===true);
 const KEY='technestus_erp_v2';const types=['incubators','eggs','hatches','brooding','birds','mortality','customers','sales','expenses','investors','investments','repayments','invoices','receipts'];let db=emptyFarm(),page='dashboard';
 function emptyFarm(){return {...Object.fromEntries([...types,'journals','payables'].map(t=>[t,[]])),accountSettings:{}}}
 async function save(){return queueDiff();}
@@ -360,7 +361,7 @@ function render(){if(!sessionUser)return;nav();let m=document.getElementById('ma
 function dashboard(m){let capital=sum(db.investments,'principal'),due=sum(db.investments,'totalPayable')-sum(db.repayments,'amount'),eggs=sum(db.hatches,'eggsSet'),sales=sum(db.sales,'total'),exp=sum(db.expenses,'amount'),incubated=db.hatches.filter(r=>window.technestusHatchCurrent?.(r)??(r.setDate&&r.hatchDate>=today())).reduce((a,r)=>a+Number(r.eggsSet||0),0);let cards=[['Eggs in incubators',incubated.toLocaleString()],['Birds in inventory',sum(db.birds,'quantity').toLocaleString()],['Sales recorded',cash(sales)],['Operating expenses',cash(exp)],['Investor capital received',cash(capital)],['Investor obligations',cash(due)],['Mortality recorded',sum(db.mortality,'quantity').toLocaleString()],['Outstanding customer sales',cash(sum(db.sales,'balance'))]];m.innerHTML=`<div class="head"><div><h2>Farm overview</h2><div class="muted">Technestus Investment Farm · Operations dashboard</div></div><button onclick="backup()">Download backup</button></div><div class="cards">${cards.map(([a,b])=>`<div class="card"><small>${a}</small><strong>${b}</strong></div>`).join('')}</div><div class="panel"><h3>Open hatch settings and expected hatch dates</h3><div class="scroll"><table><tr><th>Batch</th><th>Machine</th><th>Eggs set</th><th>Day 18 transfer</th><th>Expected hatch</th></tr>${db.hatches.filter(r=>(window.technestusHatchCurrent?.(r)??(r.hatchDate>=today()))||(!r.actualHatchDate&&!Number(r.hatched)&&r.actualTransferDate&&r.setDate<=today())).map(r=>`<tr><td>${esc(r.batch)}</td><td>${esc(r.machine)}</td><td>${esc(r.eggsSet)}</td><td>${esc(r.transferDate)}</td><td>${esc(r.hatchDate)}</td></tr>`).join('')||'<tr><td colspan="5">No active hatch batches.</td></tr>'}</table></div></div><div class="panel"><h3>Investor repayment reminders</h3>${db.investments.filter(r=>r.outstanding>0).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,6).map(r=>`<p><b>${esc(r.agreementId)}</b> · ${esc(r.investorId)} · ${cash(r.outstanding)} remaining · due ${esc(r.dueDate)} ${r.dueDate<today()?'<span class="badge">Overdue</span>':''}</p>`).join('')||'<p class="muted">No outstanding investment agreements.</p>'}</div><div class="note">This view shows shared records you have permission to see. An internet connection is needed to load or save farm records. Older device-only records were not imported.</div>`}
 function mortalityBatchChoices(){
   const names={brooding:'Brooding',birds:'Bird Stock',hatches:'Hatchery'};
-  return Object.entries(names).flatMap(([source,title])=>{
+  const farm=Object.entries(names).flatMap(([source,title])=>{
     if(!canView(source))return [];
     const rows=db[source].filter(row=>Number.isSafeInteger(row.id)&&row.id>0&&String(row.batch??'').trim()&&(source!=='hatches'||Number(row.hatched)>0));
     const counts=new Map();
@@ -372,6 +373,11 @@ function mortalityBatchChoices(){
       return {source,title,batch,id:row.id,key:source+':'+row.id,label};
     });
   });
+  const outside=(typeof window!=='undefined'&&window.technestusMortalityOutside?.()||[]).filter(row=>/^[1-9][0-9]{0,15}$/.test(String(row.id))).map(row=>{
+    const batch=row.batch||('Supplier lot '+row.reference);
+    return {source:'outside',title:'Outsourced batches',batch,id:String(row.id),key:'outside:'+row.id,label:[batch,row.supplier,row.received].filter(Boolean).join(' · ')};
+  });
+  return farm.concat(outside);
 }
 function mortalitySavedBatchKey(record){
   if (!record?.batch)return '';
@@ -405,7 +411,7 @@ function applyMortalityBatch(record,entry){
 function fieldHTML(f,r){if(f[2]==='mortalityBatch')return mortalityBatchField(r);let [k,label,type,options]=f,val=r?.[k]??(type==='date'?today():'');let opts=typeof options==='function'?options():String(options||'').split(',').filter(Boolean);return `<div class="field ${k==='notes'||k==='schedule'?'wide':''}"><label>${label}</label>${type==='select'?`<select name="${k}"><option value="">Select...</option>${opts.map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input name="${k}" type="${type}" value="${esc(val)}" ${type==='number'?'step="any" min="0"':''} ${['notes','schedule'].includes(k)?'style="min-height:45px"':''}>`}</div>`}
 function newRecord(p){if(!canWrite(p))return alert('You do not have permission to edit '+p);form(p)}
 function editRecord(p,id){if(!canWrite(p))return alert('Access denied');form(p,db[p].find(r=>r.id===id))}
-function form(p,r){let s=schemas[p];openModal((r?'Edit ':'New ')+s.title,`<form onsubmit="submitRecord(event,'${p}',${r?.id||0})"><div class="fields">${s.fields.map(f=>fieldHTML(f,r)).join('')}</div><div class="toolbar" style="margin-top:18px"><button>Save record</button><button type="button" class="secondary" onclick="closeModal()">Cancel</button></div></form>`)}
+function form(p,r){let s=schemas[p];openModal((r?'Edit ':'New ')+s.title,`<form onsubmit="submitRecord(event,'${p}',${r?.id||0})"><div class="fields">${s.fields.map(f=>typeof ERP_AUTO_BATCH_NUMBERS!=='undefined'&&ERP_AUTO_BATCH_NUMBERS&&f[0]==='batch'&&['eggs','brooding','birds'].includes(p)?'<div class="field"><label for="auto-batch-number">Batch number</label><input id="auto-batch-number" name="batch" value="'+esc(r?.batch||'')+'" placeholder="Assigned when saved" readonly></div>':fieldHTML(f,r)).join('')}</div><div class="toolbar" style="margin-top:18px"><button>Save record</button><button type="button" class="secondary" onclick="closeModal()">Cancel</button></div></form>`)}
 async function submitRecord(e,p,recordId){e.preventDefault();if(!canWrite(p))return alert('Access denied');let obj=Object.fromEntries(new FormData(e.target));if(p==='mortality'&&!applyMortalityBatch(db.mortality.find(r=>r.id===recordId),obj))return alert('Select a valid batch number. If the batch is missing, refresh the farm records.');let newId=recordId||uid();for(let f of schemas[p].fields)if(f[2]==='number')obj[f[0]]=Number(obj[f[0]]||0);if(p==='investors'&&db.investors.some(x=>x.investorId===obj.investorId&&x.id!==recordId))return alert('Investor ID already exists.');if(p==='investments'&&db.investments.some(x=>x.agreementId===obj.agreementId&&x.id!==recordId))return alert('Agreement ID already exists.');if(p==='hatches'){obj.transferDate=plus(obj.setDate,18);obj.hatchDate=plus(obj.setDate,21);obj.rate=obj.eggsSet?Math.round(obj.hatched/obj.eggsSet*1000)/10:0}if(p==='sales'){obj.total=obj.quantity*obj.unitPrice;obj.cogs=obj.quantity*obj.unitCost;obj.balance=obj.total-obj.paid}if(p==='investments'){obj.interest=obj.interestType==='Fixed amount'?obj.interestValue:obj.interestType==='Fixed percentage'?obj.principal*obj.interestValue/100:obj.principal*obj.interestValue/100*obj.termMonths/12;obj.totalPayable=obj.principal+obj.interest}if(p==='repayments'){obj.amount=obj.principalPaid+obj.interestPaid;if(!db.investments.some(x=>x.agreementId===obj.agreementId))return alert('Select a valid investment agreement.');obj.investorId=db.investments.find(x=>x.agreementId===obj.agreementId).investorId}if(p==='invoices'){obj.number=(db.invoices.find(x=>x.id===recordId)||{}).number||'TINV-'+new Date().getFullYear()+'-'+newId.toString(36).toUpperCase();obj.amount=Math.max(0,obj.quantity*obj.unitPrice-obj.discount);obj.status='Issued'}if(p==='receipts'){obj.number=(db.receipts.find(x=>x.id===recordId)||{}).number||'TRC-'+new Date().getFullYear()+'-'+newId.toString(36).toUpperCase()}
 if(recordId){let i=db[p].findIndex(x=>x.id===recordId);if(i<0)return alert('That record is no longer available. Refresh and try again.');db[p][i]={...db[p][i],...obj}}else db[p].push({...obj,id:newId});recalculate();if(await save()){closeModal();render()}}
 function recalculate(){for(let inv of db.investments){let pay=db.repayments.filter(x=>x.agreementId===inv.agreementId);inv.outstanding=Math.max(0,inv.totalPayable-sum(pay,'amount'));inv.status=inv.outstanding===0?'Repaid':inv.dueDate<today()?'Overdue':'Outstanding'}}
@@ -1169,7 +1175,8 @@ if (currentDay >= 8 && currentDay <= 14) {
 
     const html = `
       <table>
-        ${row("Egg Batch ID", h.batch)}
+        ${row("Hatchery Batch Number", h.batch)}
+        ${row("Source Egg Batch", db.eggs.find(e=>String(e.id)===String(h.eggBatchId))?.batch || (h.eggBatchId ? 'Source not shown' : 'Not linked'))}
         ${row("Breed", h.breed)}
         ${row("Incubator", h.machine)}
         ${row("Incubation Start", date(h.setDate))}
@@ -1454,6 +1461,7 @@ if (currentDay >= 8 && currentDay <= 14) {
 <script src="./feeding-erp.js"></script>
 <script src="./asset-targets-ui.js"></script>
 <script src="./asset-targets-erp.js"></script>
+<script src="./batch-numbering-erp.js"></script>
 <script src="./folder-nav.js"></script>
 <script>init();</script>
 </body>

@@ -17,7 +17,7 @@
    '<div class="bst-metrics">'+metric('Chicks sold',num(r.sold))+metric('Remaining',num(r.remaining))+metric('Sale revenue',money(r.revenue))+
     metric(r.final?'Final direct batch profit':'Direct margin on traced sales',money(r.final?r.finalMargin:r.margin))+metric('Recorded full batch costs',money(r.base+r.extra))+metric('Cash credited to these sales',money(r.paid))+'</div>'+
    (r.kind==='hatch'?'<p>Eggs set: '+num(r.eggsSet)+' · Hatched: '+num(r.hatched)+' · Saleable: '+num(r.capacity)+' · Egg cost '+money(r.eggCost)+' · Hatch '+money(r.hatchCost)+' · Brooding '+money(r.broodCost)+'.</p>':
-     '<p>Received on '+esc(r.received)+' · '+esc(r.breed)+' · '+num(r.capacity)+' received · '+num(r.held||0)+' held for open orders.</p>')+
+     '<p>Received on '+esc(r.received)+' · '+esc(r.breed)+' · '+num(r.capacity)+' received · '+num(r.held||0)+' held for open orders.'+(r.supplierReference?' Supplier reference: '+esc(r.supplierReference)+'.':'')+'</p>')+
    (r.difference?'<p class="bst-warn">Unreconciled: '+num(r.difference)+' birds. Review stock adjustments, losses, or older sales without linked lots.</p>':'')+
    (r.kind==='hatch'?'<h3>Recorded chick movements</h3>'+grid(['Date','From / source ID','To / lot ID','Chicks','Carried cost'],
       r.movements.map(m=>tr([m.date,m.from+' · '+m.source,m.to+' · '+m.id,num(m.quantity),money(M.cents(m.cost))])),'No linked chick movements yet.'):'')+
@@ -88,7 +88,7 @@
       '<p>Do not link egg, hatch, brooding or delivery costs already included above. This does not create another accounting entry.</p><button type="submit">Link existing expense</button></form>'+
       (r.expenses.length?'<p>Remove a reporting-only link: '+r.expenses.map(e=>button(e.label||e.category||e.id,'unlink',e.id)).join(' ')+'</p>':''):'');
    }
-   if(mode==='lot')return '<form id="bst-form" class="bst-fields panel"><h3>Receive outsourced batch</h3><p>Only record chicks already in hand. Keep lots separate by supplier, hatch date and receipt reference.</p>'+
+   if(mode==='lot')return '<form id="bst-form" class="bst-fields panel"><h3>Receive outsourced batch</h3><p>Only record chicks already in hand. The ERP assigns a lot number on save; enter the separate supplier receipt or batch reference below.</p>'+
       field('Supplier','supplier','text','','maxlength="120"')+field('Breed','breed','text','','maxlength="100"')+field('Actual hatch date','born','date')+field('Date received','received','date',nowDate(snapshot.today))+
       field('Live chicks received','quantity','number','','min="1" step="1"')+ksh('Landed cost for all chicks (purchase + supplier transport etc.)','total','','.01')+
       field('Supplier receipt / batch reference','reference','text','','maxlength="120"')+'<button type="submit">Save received batch</button></form>';

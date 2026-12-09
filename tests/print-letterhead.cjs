@@ -50,7 +50,8 @@ ctx.db = {
   investments: [{id:1, agreementId:'AGR-TEST', investorId:'TEST'}],
   repayments: [{id:1, agreementId:'AGR-TEST', paymentId:'REPAY-TEST'}],
   investors: [{investorId:'TEST', name:'Fixture Investor'}],
-  hatches: [{id:1,batch:'BATCH-TEST',eggsSet:100,hatched:85}],
+  eggs: [{id:12,batch:'EGG-TEST'}],
+  hatches: [{id:1,batch:'BATCH-TEST',eggBatchId:12,eggsSet:100,hatched:85}],
   invoices: [{id:1, number:'INV-TEST', customer:'Fixture Buyer', date:'2026-12-09', item:'Chicks', quantity:12, unitPrice:100, amount:1200}],
   receipts: [{id:1, number:'RCT-TEST', customer:'Fixture Buyer', date:'2026-12-09', invoice:'INV-TEST', amount:1200}]
 };
@@ -65,6 +66,7 @@ for (const [key, marker] of [
   const output = captures.pop();
   expectSingleLogo(output);
   assert.ok(output.indexOf(logo) < output.indexOf(marker));
+  if (key === 'printHatchReport') assert.match(output,/EGG-TEST/);
   if (key === 'printFarmFinancialReport') {
     assert.match(output, /<col class="tb-money"><col class="tb-money">/);
     assert.match(output, /\.trial-balance \.tb-money \{ width: 22%; \}/);

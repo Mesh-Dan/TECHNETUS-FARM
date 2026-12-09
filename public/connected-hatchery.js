@@ -63,14 +63,15 @@ function hatchPage(main){
  if(filtered)main.insertAdjacentHTML('beforeend',`<div class="note">Showing settings for ${esc(filtered.batch)}. ${btn(0,'clear','Show all settings')}</div>`);
  const data=[...rows].reverse().map(h=>{
    const e=h.eggBatchId?eggFind(h.eggBatchId):null;
-   const batch=e?(e.batch||h.batch):(h.batch||'—');
+   const batch=h.batch||'—';
+   const source=e?.batch||'—';
    const link=h.eggBatchId?(e?'Linked':'Source missing'):'Not linked';
    const actions=[e&&canView('eggs')?btn(e.id,'source','Open egg batch'):'',write?btn(h.id,'edit',!h.eggBatchId?'Edit / link':complete(h)?'Edit':'Record outcome'):'',write?btn(h.id,'delete','Delete','danger'):''].filter(Boolean).join(' ');
    const pendingMonth=complete(h)&&!dateOK(h.actualHatchDate)?'Not recorded (older record)':'—';
-   return `<tr>${td(batch)}${td(link)}${td(hatchMachine(h)?.name||h.machine||'—')}${td(h.setDate)}${td(h.transferDate)}${td(h.hatchDate)}${td(h.actualTransferDate||'—')}${td(h.actualHatchDate||pendingMonth)}${td(fmt(h.eggsSet))}${td(complete(h)?fmt(h.hatched):'—')}${td(complete(h)?`${num(h.rate)}%`:'—')}${td(state(h))}${raw(actions)}</tr>`;
+   return `<tr>${td(batch)}${td(source)}${td(link)}${td(hatchMachine(h)?.name||h.machine||'—')}${td(h.setDate)}${td(h.transferDate)}${td(h.hatchDate)}${td(h.actualTransferDate||'—')}${td(h.actualHatchDate||pendingMonth)}${td(fmt(h.eggsSet))}${td(complete(h)?fmt(h.hatched):'—')}${td(complete(h)?`${num(h.rate)}%`:'—')}${td(state(h))}${raw(actions)}</tr>`;
  }).join('');
  const todaySettings=all.filter(h=>scheduled(h,day)).length;
- main.insertAdjacentHTML('beforeend',`<section class="panel"><h3>Hatchery settings</h3>${ht(['Batch','Source link','Incubator','Set date','Day 18 transfer','Expected hatch','Moved out','Actual hatch','Eggs set','Chicks hatched','Hatch rate','Status','Actions'],data)}<p class="muted">${fmt(todaySettings)} started setting(s) without a recorded hatch result. Old hatch records are left unchanged until you explicitly link them.</p></section>`);
+ main.insertAdjacentHTML('beforeend',`<section class="panel"><h3>Hatchery settings</h3>${ht(['Hatchery batch','Egg batch','Source link','Incubator','Set date','Day 18 transfer','Expected hatch','Moved out','Actual hatch','Eggs set','Chicks hatched','Hatch rate','Status','Actions'],data)}<p class="muted">${fmt(todaySettings)} started setting(s) without a recorded hatch result. Old hatch records are left unchanged until you explicitly link them.</p></section>`);
 }
 function openHatch(h,preferred){
  if(!canWrite('hatches'))return alert('You do not have permission to change hatchery records.');
@@ -86,6 +87,7 @@ function openHatch(h,preferred){
  const field=(label,id,type,val='',more='')=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${more}></div>`;
  openModal(h?'Edit hatchery setting':'Set eggs from a batch',`<form id="linkedHatchForm">
  <div class="fields">
+ ${field('Hatchery batch number','hhBatchNumber','text',h?.batch||'','readonly placeholder="Assigned when saved"')}
  <div class="field"><label for="hhEgg">Egg batch</label><select id="hhEgg" ${!h?'required':''}><option value="">${legacy?'Keep older record unlinked':'Select egg batch'}</option>${eggOptions}</select></div>
  <div class="field"><label for="hhMachine">Incubator</label><select id="hhMachine" ${!h?'required':''}><option value="">${h?.machine?esc(h.machine)+' (existing name)':'Select incubator'}</option>${mOptions}</select></div>
  ${field('Set date','hhSet','date',h?.setDate||localToday(),'required')}
@@ -131,7 +133,7 @@ function openHatch(h,preferred){
      if(egg&&n+allSet(egg,h?.id)>num(egg.quantity))return fail('Not enough eggs remain in the selected batch. Check the source batch and linked settings.');
      if(!h&&egg&&unmatched(egg).length)return fail('A matching older hatchery setting is unlinked. Review and link it first so these eggs are not counted twice.');
      const row={...latest,id:h?.id??uid(),eggBatchId:egg?.id??null,
-       batch:egg?.batch??old?.batch??'',breed:egg?.breed||old?.breed||'',
+       batch:ERP_AUTO_BATCH_NUMBERS?(old?.batch??''):(egg?.batch??old?.batch??''),breed:egg?.breed||old?.breed||'',
        machineId:m?.id??null,machine:m?.name??old?.machine??'',
        setDate:set,eggsSet:n,transferDate:add(set,18),hatchDate:add(set,21),
        actualTransferDate:moved,actualHatchDate:actual,hatched:countText===''?0:count,
@@ -150,7 +152,7 @@ submitRecord=async function(ev,module,id){
  if(!canWrite('eggs'))return alert('Access denied.');
  const form=ev.target, v=new FormData(form), batch=String(v.get('batch')??'').trim(), n=Number(v.get('quantity')), date=String(v.get('date')??'');
  const old=id?db.eggs.find(r=>r.id===id):null;
- if(!batch||!whole(n)||!dateOK(date))return alert('Enter a batch ID, received date and a whole number of eggs.');
+ if((!ERP_AUTO_BATCH_NUMBERS&&!batch)||!whole(n)||!dateOK(date))return alert(ERP_AUTO_BATCH_NUMBERS?'Enter the received date and a whole number of eggs.':'Enter a batch ID, received date and a whole number of eggs.');
  if(form.dataset.busy)return;
  form.dataset.busy='1';
  const who=sessionUser?.id;
@@ -158,7 +160,8 @@ submitRecord=async function(ev,module,id){
    if(!(await refreshFarmRecords(true))||sessionUser?.id!==who||!canWrite('eggs'))return alert('Could not refresh shared records. Nothing was saved.');
    const current=id?db.eggs.find(r=>r.id===id):null;
    if(id&&(!old||!current||!farmSame(current,old)))return alert('This egg batch changed on another device. Reopen it before editing.');
-   if((!old||tag(old.batch)!==tag(batch))&&db.eggs.some(e=>e.id!==id&&tag(e.batch)===tag(batch)))return alert('That egg batch ID already exists.');
+   if(ERP_AUTO_BATCH_NUMBERS&&current&&tag(current.batch)!==tag(batch))return alert('The egg batch number cannot be changed here.');
+   if(!ERP_AUTO_BATCH_NUMBERS&&(!old||tag(old.batch)!==tag(batch))&&db.eggs.some(e=>e.id!==id&&tag(e.batch)===tag(batch)))return alert('That egg batch ID already exists.');
    if(current&&n<allSet(current))return alert('Eggs received cannot be below the total eggs already set.');
    if(current&&db.hatches.some(h=>String(h.eggBatchId??'')===String(id)&&dateOK(h.setDate)&&h.setDate<date))return alert('Received date cannot be later than an existing linked setting.');
    return await baseSubmit(ev,module,id);
