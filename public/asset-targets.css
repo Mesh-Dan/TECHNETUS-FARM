@@ -1,0 +1,7 @@
+.at-fields,.at-metrics,.at-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px;margin:10px 0}
+.at-fields label,.at-list button,.at-metrics div{display:grid;gap:5px;align-content:start;min-width:0;overflow-wrap:anywhere}
+.at-fields label{font-weight:650}.at-fields .note{grid-column:1/-1}
+.at-list button{text-align:left;border:1px solid #A8D98B}.at-list button strong{font-size:1.05rem}
+.at-metrics div{background:#F5FBEF;border:1px solid #C7DFBB;border-radius:8px;padding:10px}
+.at-metrics strong{font-variant-numeric:tabular-nums;font-size:1.05rem}
+.at-plan{border-top:1px solid #C7DFBB;padding:10px 0}.at-plan p{margin:6px 0}
