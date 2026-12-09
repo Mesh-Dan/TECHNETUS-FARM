@@ -15,7 +15,7 @@ const fixture=`
     },
     from(table){const q={select(cols){if(table==='profiles')checkedProfile=cols.includes('full_name');return q},eq(){return q},in(){return q},order(){return q},
       async range(){return {data:[]}},async single(){return {data:{id:mockUser.id,full_name:checkedProfile?'Amina Wekesa':undefined,active:true,role:'employee',permissions:{accounting:{read:true,write:true},farm:{read:true},sales:{read:true,write:true}}}}}};return q;},
-    async rpc(method){if(method==='technestus_batch_trace_read')return {data:{hatches:[{id:'1',label:'Fixture hatch',saleable:80,eggCost:2800,hatchCost:400,moved:0}],outside:[],brooding:[],expenses:[]}};if(method==='technestus_batch_budgets_read')return {data:[]};if(method==='technestus_breed_prices_read')return {data:[{id:'1',breed:'Improved Kienyeji',min:1,max:3,price:100,revision:1}]};if(method==='technestus_hatch_order_snapshot')return {data:{today:'2026-12-08',stock:[],brooding:[],hatches:[],bookings:[]}};if(method==='technestus_cash_plan_read')return {data:{version:0,body:null}};if(method==='team_chat_history')return {data:[{id:'c4c92ecc-02b8-4992-9c09-b77fc6d036b4',sender_id:mockUser.id,sender_name:'Amina Wekesa',message:'Test entry',created_at:new Date().toISOString()}]};return {data:[]};},
+    async rpc(method){if(method==='technestus_feeding_read')return {data:{stock:[{feed:'Test chick mash',kg:4,reorder:5,cost:null}],costs:false,canReceive:false,batches:[],moves:[],totals:[]}};if(method==='technestus_batch_trace_read')return {data:{hatches:[{id:'1',label:'Fixture hatch',saleable:80,eggCost:2800,hatchCost:400,moved:0}],outside:[],brooding:[],expenses:[]}};if(method==='technestus_batch_budgets_read')return {data:[]};if(method==='technestus_breed_prices_read')return {data:[{id:'1',breed:'Improved Kienyeji',min:1,max:3,price:100,revision:1}]};if(method==='technestus_hatch_order_snapshot')return {data:{today:'2026-12-08',stock:[],brooding:[],hatches:[],bookings:[]}};if(method==='technestus_cash_plan_read')return {data:{version:0,body:null}};if(method==='team_chat_history')return {data:[{id:'c4c92ecc-02b8-4992-9c09-b77fc6d036b4',sender_id:mockUser.id,sender_name:'Amina Wekesa',message:'Test entry',created_at:new Date().toISOString()}]};return {data:[]};},
     channel(){const q={on(){return q},subscribe(){return q}};return q;},removeChannel(){}
   });}};
 `;
@@ -81,6 +81,11 @@ const wait=async fn=>{for(let i=0;i<45;i++){const r=fn();if(r)return r;await new
       return [...d.querySelectorAll('.erp-menu-search-result')];
     };
     assert.deepEqual(findPage('audit trail'),[]);
+    const feeding=findPage('Feeding');
+    assert.equal(feeding.length,1);
+    feeding[0].click();
+    assert.match((await wait(()=>d.querySelector('.feed-alert'))).textContent,/Test chick mash/);
+    assert.equal(d.querySelector('[data-feed-action=receive]'),null);
     const forecast=findPage('cashflow');
     assert.equal(forecast.length,1);
     assert.equal(forecast[0].firstChild.textContent,'Weekly Cash Forecast');

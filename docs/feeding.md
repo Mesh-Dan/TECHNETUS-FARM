@@ -1,0 +1,6 @@
+# Feeding, inventory and reorder alerts
+Open **Farm & Hatchery → Feeding**. Receive feed in kg at total purchase cost, set a reorder level per feed, then issue feed to an active Brooding or Bird stock batch. At or below that level, the inventory shows **Feed to buy**. A zero balance is flagged even if no level is set. No automatic purchasing, messages or SMS.
+
+Use Other feeding expense for separately incurred costs such as transport or milling, only if not already included in a feed purchase. Feeding spending is a register total, separate from issued stock cost. The module uses moving weighted-average inventory cost in posting order and records it with the batch issue. It does not post to the general ledger or rewrite existing batch profit. Enter real stock after release; the demo is fictional and temporary. Keep one spelling for each feed product.
+
+Farm staff can see feed balances and use their existing batch edit permissions. Costs require Accounting view. Receiving feed, recording other costs and setting thresholds require Farm and Accounting edit. Movement history is append-only and shows the latest 100 entries. Feed and cost data stay in the ERP's shared database. No initial records are created by the migration.

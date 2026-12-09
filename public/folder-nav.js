@@ -1,7 +1,7 @@
 (function(root){
  'use strict';
  const folders=[
-  {key:'farm',title:'Farm & Hatchery',items:['incubators','eggs','hatches','brooding','birds','mortality','hatch-orders']},
+  {key:'farm',title:'Farm & Hatchery',items:['incubators','eggs','hatches','brooding','birds','feeding','mortality','hatch-orders']},
   {key:'sales',title:'Sales & Customers',items:['customers','sales','invoices','receipts']},
   {key:'money',title:'Accounting & Cash',items:['accounting','expenses','payables','journals','cash-forecast','month-end']},
   {key:'funding',title:'Investors & Funding',items:['investors','investments','repayments']},
@@ -9,7 +9,7 @@
   {key:'team',title:'Team & Settings',items:['communication','users','audit','settings']}
  ];
  const labels={
-  dashboard:'Dashboard',incubators:'Incubators',eggs:'Egg batches',hatches:'Hatchery',brooding:'Brooding',birds:'Bird stock',mortality:'Mortality','hatch-orders':'Hatch-to-Orders Planner',
+  dashboard:'Dashboard',incubators:'Incubators',eggs:'Egg batches',hatches:'Hatchery',brooding:'Brooding',birds:'Bird stock',feeding:'Feeding',mortality:'Mortality','hatch-orders':'Hatch-to-Orders Planner',
   customers:'Customers',sales:'Sales',invoices:'Invoices',receipts:'Receipts',accounting:'Accounting',expenses:'Expenses',payables:'Supplier bills',journals:'Journal entries',
   'cash-forecast':'Weekly Cash Forecast','month-end':'Month-End Close',investors:'Investors',investments:'Agreements',repayments:'Repayments',reports:'Reports',
   analytics:'Monthly analytics','batch-sales':'Batch Sales & Profit','batch-budget':'Batch Budget vs Actual',communication:'Communication',users:'Users & permissions',audit:'Audit Trail',settings:'Data & settings'
@@ -18,7 +18,7 @@
  const aliases=new Map(Object.entries(labels).map(([key,v])=>[clean(v),key]));
  for(const [alias,key] of [['bird inventory','birds'],['incubation hatching','hatches'],['data settings','settings'],['users permissions','users'],['financial reports','reports']])if(!aliases.has(alias))aliases.set(alias,key);
  const searchWords={
-  birds:'chicks broilers inventory live birds',eggs:'fertile eggs egg purchases',hatches:'hatching incubation',
+  birds:'chicks broilers inventory live birds',feeding:'feed stock purchases usage chick mash growers mash',eggs:'fertile eggs egg purchases',hatches:'hatching incubation',
   sales:'reservations bookings orders pickups payments quotations',customers:'customer list',invoices:'billing',
   'batch-sales':'batch traceability chick sales batch profit margins', 'batch-budget':'budgets costs expenses variance',
   'cash-forecast':'cashflow cash flow weekly forecast', 'month-end':'close period',

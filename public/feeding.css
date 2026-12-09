@@ -1,0 +1,14 @@
+.feed-register{max-width:1160px;margin:0 auto;color:#25351B}
+.feed-heading{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.feed-heading p,.feed-muted{margin:6px 0;color:#426438;line-height:1.5}
+.feed-status{margin:7px 0;font-weight:700;color:#32652A}.feed-status:empty{display:none}
+.feed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
+.feed-panel{background:#fff;border:1px solid #b9d9a7;border-radius:12px;margin:10px 0;padding:12px;min-width:0}
+.feed-panel h3{margin:0 0 9px}
+.feed-panel fieldset{display:grid;gap:10px;min-width:0;padding:0;border:0;margin:0}
+.feed-panel label{display:grid;gap:4px;font-size:.91rem;color:#25351B}
+.feed-panel :is(input,select){box-sizing:border-box;max-width:100%;min-width:0;width:100%;min-height:44px;padding:8px;border:1px solid #89b571;border-radius:7px;background:#fff;color:#25351B;font-size:16px}
+.feed-register button{min-height:44px;border:1px solid #89b571;background:#FFD93D;color:#25351B;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer}
+.feed-register button:disabled{opacity:.6;cursor:default}
+.feed-scroll{overflow:auto}.feed-scroll table{border-collapse:collapse;width:100%}.feed-scroll :is(td,th){padding:8px;text-align:left;border-bottom:1px solid #dcebd5}.feed-scroll th{background:#e5f5db;white-space:nowrap}
+.feed-alert{background:#FFF5C5;border:1px solid #b4891a;color:#4c3600;padding:10px;border-radius:9px;margin:10px 0}
