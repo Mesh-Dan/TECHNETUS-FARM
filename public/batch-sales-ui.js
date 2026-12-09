@@ -12,13 +12,17 @@
  const ksh=(label,name,value='',min='0')=>field(label,name,'number',value,'min="'+min+'" step=".01" inputmode="decimal"');
  const nowDate=x=>x||new Date().toISOString().slice(0,10);
  function flatReport(r){
-  const headline=r.final?'Sold out · final batch report':r.difference!==0?'Stock and sale counts need reconciliation':!r.completeInput?'Waiting for verified hatch or costs':'Batch still open';
+  const headline=r.final?(r.lost?'Reconciled · final batch report':'Sold out · final batch report'):(r.difference!==0||r.lossProblems.length)?'Stock, mortality and sales need reconciliation':!r.completeInput?'Waiting for verified hatch or costs':'Batch still open';
   return '<article class="bst-report"><h2>'+esc(r.label)+'</h2><p><strong>'+esc(headline)+'</strong>'+(r.eggLabel?' · Egg batch '+esc(r.eggLabel):'')+(r.supplier?' · '+esc(r.supplier):'')+'</p>'+
-   '<div class="bst-metrics">'+metric('Chicks sold',num(r.sold))+metric('Remaining',num(r.remaining))+metric('Sale revenue',money(r.revenue))+
+   '<div class="bst-metrics">'+metric('Chicks sold',num(r.sold))+(r.kind==='hatch'?metric('Recorded deaths',num(r.lost)):'')+metric('Remaining',num(r.remaining))+metric('Sale revenue',money(r.revenue))+
     metric(r.final?'Final direct batch profit':'Direct margin on traced sales',money(r.final?r.finalMargin:r.margin))+metric('Recorded full batch costs',money(r.base+r.extra))+metric('Cash credited to these sales',money(r.paid))+'</div>'+
    (r.kind==='hatch'?'<p>Eggs set: '+num(r.eggsSet)+' · Hatched: '+num(r.hatched)+' · Saleable: '+num(r.capacity)+' · Egg cost '+money(r.eggCost)+' · Hatch '+money(r.hatchCost)+' · Brooding '+money(r.broodCost)+'.</p>':
      '<p>Received on '+esc(r.received)+' · '+esc(r.breed)+' · '+num(r.capacity)+' received · '+num(r.held||0)+' held for open orders.'+(r.supplierReference?' Supplier reference: '+esc(r.supplierReference)+'.':'')+'</p>')+
-   (r.difference?'<p class="bst-warn">Unreconciled: '+num(r.difference)+' birds. Review stock adjustments, losses, or older sales without linked lots.</p>':'')+
+   (r.difference?'<p class="bst-warn">'+(r.difference<0?'Counted above saleable or received total: ':'Unexplained difference: ')+num(Math.abs(r.difference))+' birds. Check current stock, linked deaths and sales.</p>':'')+
+   (r.lossProblems.length?'<ul class="bst-warn">'+r.lossProblems.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
+   (r.kind==='hatch'?'<h3>Linked mortality after transfer</h3>'+grid(['Date','Batch','Stage','Deaths'],r.losses.map(l=>tr([l.date,l.label,l.module==='brooding'?'Brooding':'Bird Stock',num(l.qty)])),
+     'No eligible linked deaths. Pre-transfer and older unlinked mortality do not change this report.')+
+     '<p class="muted">Compare the physical count and update the stock or brooding record separately if needed. Logging mortality does not deduct stock. The final direct result includes all recorded batch costs, including costs not recovered through sales.</p>':'')+
    (r.kind==='hatch'?'<h3>Recorded chick movements</h3>'+grid(['Date','From / source ID','To / lot ID','Chicks','Carried cost'],
       r.movements.map(m=>tr([m.date,m.from+' · '+m.source,m.to+' · '+m.id,num(m.quantity),money(M.cents(m.cost))])),'No linked chick movements yet.'):'')+
    '<h3>Each sale</h3>'+grid(['Sale / date','Age','Lot / source','Chicks','Price per chick','Revenue','Carried cost','Selling expenses','Extra batch cost','Direct margin'],
@@ -62,21 +66,21 @@
   }
   function overview(){
    return '<section class="panel bst-card"><h3>Egg batches to sales</h3>'+
-     grid(['Original egg batch','Eggs received','Eggs set','Traced chicks sold','Remaining chicks','Sales revenue','Status','Report'],
-      summary.groups.map(g=>'<tr>'+[g.label,num(g.received),num(g.set),num(g.sold),num(g.remaining),money(g.revenue),g.final?'Sold out':'Open / reconcile'].map(v=>'<td>'+esc(v)+'</td>').join('')+
+     grid(['Original egg batch','Eggs received','Eggs set','Traced chicks sold','Recorded deaths','Remaining chicks','Sales revenue','Status','Report'],
+      summary.groups.map(g=>'<tr>'+[g.label,num(g.received),num(g.set),num(g.sold),num(g.lost),num(g.remaining),money(g.revenue),g.final?(g.lost?'Reconciled':'Sold out'):'Open / reconcile'].map(v=>'<td>'+esc(v)+'</td>').join('')+
        '<td>'+button('Open egg batch','group',g.id)+'</td></tr>'),'No egg batches are recorded.')+'</section>'+
      '<section class="panel bst-card"><h3>Individual hatch and outsourced reports</h3>'+
-     grid(['Batch','Source','Saleable / received','Sold','Remaining','Direct margin','Report'],
-      [...summary.farm,...summary.bought].map(r=>'<tr>'+[r.label,r.kind==='outside'?'Outsourced · '+r.supplier:r.eggLabel||'Farm · no egg link',num(r.capacity),num(r.sold),num(r.remaining),money(r.final?r.finalMargin:r.margin)].map(v=>'<td>'+esc(v)+'</td>').join('')+
-       '<td>'+button(r.final?'Sold-out report':'View batch','detail',r.kind+':'+r.key)+'</td></tr>'),'No traced batches yet.')+'</section>'+
+     grid(['Batch','Source','Saleable / received','Sold','Deaths','Remaining','Direct margin','Report'],
+      [...summary.farm,...summary.bought].map(r=>'<tr>'+[r.label,r.kind==='outside'?'Outsourced · '+r.supplier:r.eggLabel||'Farm · no egg link',num(r.capacity),num(r.sold),r.kind==='hatch'?num(r.lost):'—',num(r.remaining),money(r.final?r.finalMargin:r.margin)].map(v=>'<td>'+esc(v)+'</td>').join('')+
+       '<td>'+button(r.final?(r.lost?'Final report':'Sold-out report'):'View batch','detail',r.kind+':'+r.key)+'</td></tr>'),'No traced batches yet.')+'</section>'+
      (summary.legacy.length?'<section class="panel bst-card"><h3>Older or unmatched sales</h3><p>These sales are excluded from batch profit until supported by a verified lot. No historical links were guessed.</p>'+
        grid(['Order','Date','Chicks','Reason'],summary.legacy.map(x=>tr([x.id,x.date,x.qty,x.kind])), '')+'</section>':'');
   }
   function fm(){
    if(mode==='group'){
      const g=summary.groups.find(g=>String(g.id)===sel);if(!g)return '';
-     return '<div class="bst-report"><h2>'+esc(g.label)+'</h2><p>'+esc(g.final?'Sold out · final egg-batch report':'Waiting for all linked batches to sell out or reconcile')+'</p>'+
-       '<div class="bst-metrics">'+metric('Chicks sold',num(g.sold))+metric('Revenue',money(g.revenue))+metric(g.final?'Final direct profit':'Traced direct margin',money(g.final?g.finalMargin:g.margin))+'</div>'+
+     return '<div class="bst-report"><h2>'+esc(g.label)+'</h2><p>'+esc(g.final?(g.lost?'Reconciled · final egg-batch report':'Sold out · final egg-batch report'):'Waiting for all linked batches to close or reconcile')+'</p>'+
+       '<div class="bst-metrics">'+metric('Chicks sold',num(g.sold))+metric('Recorded deaths',num(g.lost))+metric('Revenue',money(g.revenue))+metric(g.final?'Final direct profit':'Traced direct margin',money(g.final?g.finalMargin:g.margin))+'</div>'+
        (g.received!==g.set?'<p class="bst-warn">Eggs received and eggs set don’t match. Check remaining eggs or missing hatch links.</p>':'')+
        g.sets.map(flatReport).join('')+'</div>'+button('Print / save report','print');
    }

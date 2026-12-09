@@ -51,6 +51,31 @@ async function test(){
  assert.equal(r.groups[0].final,true);
  assert.ok(r.bought.every(b=>b.final));assert.deepEqual(r.bought.map(l=>l.sold).sort(),[1,2]);
  assert.equal(r.bought.reduce((n,l)=>n+l.revenue,0),42000);
+ await db.exec('reset role');
+ await db.exec(fs.readFileSync(migrations+'20261209073000_batch_numbering.sql','utf8'));
+ await db.exec(fs.readFileSync(migrations+'20261209074500_batch_mortality_closeout.sql','utf8'));
+ await login(admin);
+ await record('eggs',901,{id:901,batch:'',quantity:100,unitCost:28,date:d(-60)});
+ await record('hatches',902,{id:902,batch:'',breed:'Kienyeji',eggBatchId:901,eggsSet:100,hatched:82,actualHatchDate:d(-28)});
+ const linked=await out('select public.technestus_move_chicks($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) x',[903,'hatches','902','birds',80,d(-24),'Demo pen',80,null,400]);
+ assert.equal(linked.status,'ok');
+ await out('select public.technestus_farm_batch_quick_sale($1,$2,$3,$4,$5,$6,$7,$8,$9) x',[904,'903',d(-19),75,100,'Fictional buyer',7500,'cash',0]);
+ await record('mortality',905,{id:905,batch:'TCBS-001',batchSource:'birds',batchRecordId:903,quantity:5,date:d(-20)});
+ await record('mortality',906,{id:906,batch:'Old typed label',quantity:5,date:d(-20)});
+ await record('mortality',907,{id:907,batchSource:'hatches',batchRecordId:902,quantity:2,date:d(-26)});
+ const opened=await read();
+ const openLoss=M.report(opened).farm.find(b=>b.key==='902');
+ assert.deepEqual(opened.mortality.map(x=>x.id),['905']);
+ assert.equal(openLoss.remaining,5);assert.equal(openLoss.lost,5);assert.equal(openLoss.difference,-5);assert.equal(openLoss.final,false);
+ const row=(await db.query("select payload,version from public.app_records where module='birds' and record_id='903'")).rows[0];
+ // Physical stock is adjusted independently; mortality itself has not moved stock.
+ await record('birds',903,{...row.payload,quantity:0},row.version);
+ const closed=M.report(await read()).farm.find(b=>b.key==='902');
+ assert.equal(closed.sold,75);assert.equal(closed.lost,5);assert.equal(closed.remaining,0);
+ assert.equal(closed.final,true);assert.equal(closed.finalMargin,430000);
+ await record('mortality',908,{id:908,batchSource:'birds',batchRecordId:903,quantity:1,date:d(-30)});
+ const invalid=M.report(await read()).farm.find(b=>b.key==='902');
+ assert.equal(invalid.lost,5);assert.equal(invalid.final,false);assert.match(invalid.lossProblems[0],/date/);
  await login(reader);await assert.rejects(read,/Farm, Sales and Accounting/);
  await login('','anon');await assert.rejects(read,/permission denied/);
  }finally{await db.close();}
@@ -70,4 +95,4 @@ async function ui(){
   assert.match(d.querySelector('.bst-report').textContent,/500.00/);
  }finally{dom.window.close();}
 }
-(async()=>{await test();await ui();console.log('PASS: linked sales at different ages, supplier splits, no duplicate posting, cost margin, expenses, sold-out reports and permission isolation');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await test();await ui();console.log('PASS: linked sales at different ages, supplier splits, no duplicate posting, cost margin, expenses, mortality close-out and permission isolation');})().catch(e=>{console.error(e);process.exitCode=1;});
