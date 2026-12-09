@@ -907,6 +907,29 @@ if (currentDay >= 8 && currentDay <= 14) {
     width: 42%;
   }
 
+  .trial-balance { table-layout: fixed; font-size: 11.5px; }
+  .trial-balance th { width: auto; }
+  .trial-balance :is(th, td) { padding: 6px; line-height: 1.45; }
+  .trial-balance .tb-code { width: 10%; }
+  .trial-balance .tb-account { width: 30%; }
+  .trial-balance .tb-type { width: 16%; }
+  .trial-balance .tb-money { width: 22%; }
+  .trial-balance :is(th, td):nth-child(n+4),
+  .trial-balance-totals td {
+    text-align: right;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  @media screen and (max-width: 680px) {
+    .trial-balance-wrap { overflow-x: auto; }
+    .trial-balance { min-width: 640px; }
+  }
+  @media print {
+    .trial-balance thead { display: table-header-group; }
+    .trial-balance tr, .trial-balance-totals tr { break-inside: avoid; }
+  }
+
   .signatures {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1218,18 +1241,26 @@ if (currentDay >= 8 && currentDay <= 14) {
 
       <h3>General Ledger Summary / Trial Balance</h3>
 
-      <table>
-        <tr>
-          <th>Code</th>
-          <th>Account</th>
-          <th>Type</th>
-          <th>Debit</th>
-          <th>Credit</th>
-        </tr>
-        ${entries}
-      </table>
+      <div class="trial-balance-wrap">
+        <table class="trial-balance" aria-label="Trial balance">
+          <colgroup>
+            <col class="tb-code"><col class="tb-account"><col class="tb-type">
+            <col class="tb-money"><col class="tb-money">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Account</th>
+              <th scope="col">Type</th>
+              <th scope="col">Debit</th>
+              <th scope="col">Credit</th>
+            </tr>
+          </thead>
+          <tbody>${entries}</tbody>
+        </table>
+      </div>
 
-      <table>
+      <table class="trial-balance-totals">
         ${moneyRow("Total Ledger Debits", debitTotal)}
         ${moneyRow("Total Ledger Credits", creditTotal)}
         ${row("Ledger Entries", records.length)}

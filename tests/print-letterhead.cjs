@@ -18,8 +18,14 @@ const ctx = vm.createContext({
   URL, render() {},
   window: {open: () => ({document: {open() {}, write: s => captures.push(s), close() {}}})},
   db: {},
-  ledger: () => [],
-  balances: () => ({}),
+  ledger: () => [{debit: 1234567890.12, credit: 1234567890.12}],
+  balances: () => ({
+    '1100': {debit: 1234567890.12}, '4000': {credit: 1234567890.12}
+  }),
+  ACCOUNT_LIST: [
+    ['1100', 'Long accounts receivable name for line wrapping', 'Current asset'],
+    ['4000', 'Sales from hatchery operations and chick orders', 'Operating income']
+  ],
   cash: n => 'KSh ' + n,
   esc: s => String(s),
   openModal: (_, s) => captures.push(s),
@@ -59,6 +65,13 @@ for (const [key, marker] of [
   const output = captures.pop();
   expectSingleLogo(output);
   assert.ok(output.indexOf(logo) < output.indexOf(marker));
+  if (key === 'printFarmFinancialReport') {
+    assert.match(output, /<col class="tb-money"><col class="tb-money">/);
+    assert.match(output, /\.trial-balance \.tb-money \{ width: 22%; \}/);
+    assert.match(output, /<thead>[\s\S]*?<th scope="col">Debit<\/th>[\s\S]*?<th scope="col">Credit<\/th>[\s\S]*?<\/thead>/);
+    const amount = new Intl.NumberFormat('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(1234567890.12);
+    assert.equal(output.split('KSh '+amount).length - 1, 4);
+  }
 }
 vm.runInContext(html.match(/function printDoc\(p,id\)\{[^\n]+/)[0], ctx);
 for(const recordType of ['invoices','receipts','repayments']){
