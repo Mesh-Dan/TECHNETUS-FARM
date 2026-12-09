@@ -31,7 +31,7 @@
  }
  function printable(m,row,svg){
    const d=labelData(m,row);
-   return '<div class="qr-label"><div class="qr-brand">TECHNESTUS FARM</div><div class="qr-label-body"><div class="qr-label-copy">'+
+   return '<div class="qr-label">'+(window.TechnestusLetterhead?.markup('compact')||'<div class="qr-brand">TECHNESTUS FARM</div>')+'<div class="qr-label-body"><div class="qr-label-copy">'+
     '<div class="qr-section">'+safe(d.section)+'</div><strong class="qr-batch-name">'+safe(d.batch)+'</strong><div>'+safe(d.breed)+'</div>'+
     '<div>Hat<wbr>ch: '+safe(d.hatchDate)+'</div><div class="qr-ref">Record '+safe(d.id)+'</div></div>'+
     '<div class="qr-art" role="img" aria-label="Scan to open this private batch in Technestus ERP">'+svg+'</div></div><small>ERP sign-in required</small></div>';

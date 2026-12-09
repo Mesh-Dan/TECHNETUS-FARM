@@ -115,7 +115,7 @@
   }
   async function print(){
    const area=host.querySelector('.bst-report');if(!area)return;
-   const active=document.createElement('div');active.id='bst-print-page';active.innerHTML=area.innerHTML;
+   const active=document.createElement('div');active.id='bst-print-page';active.innerHTML=(window.TechnestusLetterhead?.markup()||'')+area.innerHTML;
    document.body.append(active);document.body.classList.add('bst-printing');
    try{window.print();}finally{active.remove();document.body.classList.remove('bst-printing');}
   }

@@ -266,8 +266,9 @@ main h3 {
     <span>Dream Own Venture Advance</span>
     <span>Associated with Daniel Meshack Onoka</span>
   </div>
-</div></aside><main id="main"></main></div><div class="modal" id="modal"><div class="dialog"><div class="dialogtop"><h3 id="mtitle"></h3><button class="secondary" onclick="closeModal()">✕</button></div><div id="mbody"></div></div></div>
+</div></aside><div id="tn-standard-letterhead"></div><main id="main"></main></div><div class="modal" id="modal"><div class="dialog"><div class="dialogtop"><h3 id="mtitle"></h3><button class="secondary" onclick="closeModal()">✕</button></div><div id="mbody"></div></div></div>
 
+<script src="./print-letterhead.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="./cloud-config.js"></script>
 <script src="./cloud.js"></script><script>
@@ -366,7 +367,7 @@ function recalculate(){for(let inv of db.investments){let pay=db.repayments.filt
 async function removeRecord(p,id){if(!canWrite(p))return alert('Access denied');if(!confirm('Delete this record from the shared farm records?'))return;db[p]=db[p].filter(x=>x.id!==id);recalculate();if(await save())render()}
 function openModal(t,html){document.getElementById('mtitle').textContent=t;document.getElementById('mbody').innerHTML=html;document.getElementById('modal').classList.add('show')}
 function closeModal(){document.getElementById('modal').classList.remove('show')}
-function printDoc(p,id){let r=db[p].find(x=>x.id===id),kind=p==='invoices'?'INVOICE':p==='receipts'?'RECEIPT':'INVESTOR REPAYMENT';let lines=p==='invoices'?`<p>Item: ${esc(r.item)} · Quantity: ${esc(r.quantity)} · Unit price: ${cash(r.unitPrice)}</p>`:p==='receipts'?`<p>Invoice: ${esc(r.invoice)} · Method: ${esc(r.method)} · Transaction: ${esc(r.reference)}</p>`:`<p>Agreement: ${esc(r.agreementId)} · Investor ID: ${esc(r.investorId)}</p><p>Principal paid: ${cash(r.principalPaid)} · Interest paid: ${cash(r.interestPaid)}</p>`;openModal(kind,`<div class="doc"><div class="dochead"><div><h2>TECHNESTUS</h2><p>INVESTMENT FARM<br>Possibilities Ahead</p></div><div class="right"><h2>${kind}</h2><p>${esc(r.number||r.paymentId)}</p><p>Date: ${esc(r.date)}</p></div></div><p>${p==='repayments'?'Investor':'Customer'}: ${esc(r.customer||r.investorId)}</p>${lines}<h2 class="right">Total: ${cash(r.amount)}</h2><p>Thank you for your business.</p></div><div class="toolbar noprint"><button onclick="window.print()">Print / Save PDF</button></div>`)}
+function printDoc(p,id){let r=db[p].find(x=>x.id===id),kind=p==='invoices'?'INVOICE':p==='receipts'?'RECEIPT':'INVESTOR REPAYMENT';let lines=p==='invoices'?`<p>Item: ${esc(r.item)} · Quantity: ${esc(r.quantity)} · Unit price: ${cash(r.unitPrice)}</p>`:p==='receipts'?`<p>Invoice: ${esc(r.invoice)} · Method: ${esc(r.method)} · Transaction: ${esc(r.reference)}</p>`:`<p>Agreement: ${esc(r.agreementId)} · Investor ID: ${esc(r.investorId)}</p><p>Principal paid: ${cash(r.principalPaid)} · Interest paid: ${cash(r.interestPaid)}</p>`;openModal(kind,`<div class="doc">${window.TechnestusLetterhead.markup()}<div class="dochead"><div class="right"><h2>${kind}</h2><p>${esc(r.number||r.paymentId)}</p><p>Date: ${esc(r.date)}</p></div></div><p>${p==='repayments'?'Investor':'Customer'}: ${esc(r.customer||r.investorId)}</p>${lines}<h2 class="right">Total: ${cash(r.amount)}</h2><p>Thank you for your business.</p></div><div class="toolbar noprint"><button onclick="window.print()">Print / Save PDF</button></div>`)}
 function reports(m){let sales=sum(db.sales,'total'),cogs=sum(db.sales,'cogs'),expenses=sum(db.expenses,'amount'),capital=sum(db.investments,'principal'),repay=sum(db.repayments,'amount');m.innerHTML=`<div class="head"><div><h2>Financial and farm reports</h2><div class="muted">Based on entered records</div></div><button onclick="backup()">Export JSON</button></div><div class="panel"><h3>Operations</h3><table>${[['Sales',cash(sales)],['Cost of goods sold',cash(cogs)],['Other operating expenses',cash(expenses)],['Indicative operating result',cash(sales-cogs-expenses)],['Hatched chicks',sum(db.hatches,'hatched')],['Recorded mortality',sum(db.mortality,'quantity')]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table></div><div class="panel"><h3>Investor financing (separate from revenue)</h3><table>${[['Capital received',cash(capital)],['Agreed total interest',cash(sum(db.investments,'interest'))],['Repayments made',cash(repay)],['Remaining obligations',cash(sum(db.investments,'outstanding'))]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table></div><div class="note">These figures are management estimates, not audited statements. Invoice and sale records may overlap; invoiced sales are not automatically posted into the sales ledger.</div>`}
 function settings(m){m.innerHTML=`<div class="head"><h2>Data and settings</h2></div><div class="panel"><h3>Shared farm records</h3><p>New saves go to Supabase. Older records on this device were left untouched and are not part of the shared records.</p><div class="toolbar"><button onclick="backup()">Download shared JSON backup</button><button class="secondary" onclick="downloadDeviceRecords()">Download older device records</button><button class="secondary" onclick="refreshFarmRecords(true)">Refresh shared records</button></div></div>`;}
 function backup(){if(!canWrite('settings'))return alert('Admin only');download(JSON.stringify(db,null,2),'technestus-farm-erp-backup.json','application/json')}
@@ -873,21 +874,7 @@ if (currentDay >= 8 && currentDay <= 14) {
     background: white;
   }
 
-  .brand {
-    border-bottom: 4px solid #FFD93D;
-    padding-bottom: 12px;
-    margin-bottom: 24px;
-  }
-
-  .brand h1 {
-    margin: 0;
-    color: #4F8A3D;
-    font-size: 22px;
-  }
-
-  .brand p {
-    margin: 2px 0;
-  }
+  ${window.TechnestusLetterhead.css}
 
   h2 {
     color: #4F8A3D;
@@ -970,13 +957,7 @@ if (currentDay >= 8 && currentDay <= 14) {
 </style>
 </head>
 <body>
-  <div class="brand">
-    <h1>TECHNESTUS INVESTMENT FARM</h1>
-    <p>Possibilities Ahead</p>
-    <p>Poultry Farming & Hatchery Services</p>
-    <p>Kisii, Kenya</p>
-    <p>Tel: 0755806572 / 0720725329</p>
-  </div>
+  ${window.TechnestusLetterhead.markup()}
 
   <h2>${safe(title)}</h2>
   ${content}
