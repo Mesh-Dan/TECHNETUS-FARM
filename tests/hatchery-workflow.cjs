@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {JSDOM}=require('jsdom');
+const html=fs.readFileSync('dist/hatchery-workflow-preview.html','utf8').replace(/<script src="\.\/([^"]+)"><\/script>/g,(_,p)=>'<script>'+fs.readFileSync('dist/'+p,'utf8')+'</script>');
+(async()=>{
+ const dom=new JSDOM(html,{runScripts:'dangerously',beforeParse(w){
+   w.structuredClone=structuredClone;
+   const D=w.Date, now=D.parse('2027-01-15T09:00:00Z');
+   w.Date=class extends D {constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}};
+ }});
+ const w=dom.window,q=s=>w.document.querySelector(s),row=id=>w.eval('db.hatches.find(r=>r.id==='+id+')');
+ const click=(a,id)=>q('[data-hatch-action="'+a+'"]'+(id?'[data-hatch-id="'+id+'"]':'')).click();
+ const value=(id,v)=>{q('#'+id).value=v;q('#'+id).dispatchEvent(new w.Event('input',{bubbles:true}));};
+ const submit=async()=>{q('#linkedHatchForm').requestSubmit();await new Promise(resolve=>setTimeout(resolve,0));};
+ click('new');value('hhSet','2026-12-20');
+ assert.match(q('#hhDates').textContent,/Day 18\): 2027-01-07.*Day 21\): 2027-01-10/);
+ assert.equal(q('#hhCount'),null);assert.equal(q('#hhMoved'),null);
+ value('hhEgg','1');value('hhMachine','2');value('hhQty','25');
+ await submit();assert.equal(row(4).hatchDate,'2027-01-10');assert.equal(row(4).transferDate,'2027-01-07');assert.equal(row(4).actualHatchDate,'');
+ const setting=q('[data-hatch-action="result"][data-hatch-id="4"]').closest('tr');
+ assert.equal(setting.cells[10].textContent,'—');assert.equal(w.technestusHatchCurrent(row(4)),true);
+ click('transfer',4);assert.equal(q('#hhCount'),null);value('hhMoved','2027-01-08');await submit();
+ assert.equal(row(4).actualTransferDate,'2027-01-08');assert.equal(row(4).actualHatchDate,'');assert.equal(w.technestusHatchCurrent(row(4)),false);
+ click('result',4);assert.equal(q('#hhCount').value,'');assert.equal(q('#hhActual').value,'2027-01-15');
+ value('hhCount','26');await submit();assert.match(q('#hhProblem').textContent,/between zero and eggs set/);assert.equal(row(4).actualHatchDate,'');
+ value('hhCount','20');value('hhActual','2027-01-07');await submit();assert.match(q('#hhProblem').textContent,/on or after setting or movement/);
+ value('hhActual','2027-01-11');await submit();assert.equal(row(4).actualHatchDate,'2027-01-11');assert.equal(row(4).hatched,20);assert.equal(row(4).rate,80);
+ assert.equal(row(4).hatchDate,'2027-01-10');assert.equal(row(4).eggBatchId,1);assert.equal(row(4).actualTransferDate,'2027-01-08');
+ click('result',3);value('hhCount','0');await submit();
+ assert.equal(row(3).hatched,0);assert.equal(row(3).actualHatchDate,'2027-01-15');
+ assert.equal(q('[data-hatch-action="result"][data-hatch-id="3"]').closest('tr').cells[10].textContent,'0');
+ dom.window.close();
+ console.log('PASS: schedules cross year correctly; separate transfer and actual counts; overcounts and invalid dates blocked; zero count closes pending result.');
+})().catch(e=>{console.error(e);process.exit(1);});
