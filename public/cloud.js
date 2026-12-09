@@ -82,6 +82,8 @@ function setCloudStatus(message) {
 }
 
 function showLogin() {
+  const credit = document.getElementById("erp-dova-credit");
+  if (credit) credit.hidden = true;
   const gate = document.getElementById("authGate");
 
   if (gate) {
@@ -90,6 +92,8 @@ function showLogin() {
 }
 
 function hideLogin() {
+  const credit = document.getElementById("erp-dova-credit");
+  if (credit) credit.hidden = false;
   const gate = document.getElementById("authGate");
 
   if (gate) {
