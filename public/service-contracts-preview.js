@@ -5,7 +5,7 @@ let serial=0;const records=[];
 const fail=s=>{throw Error(s);};
 const pad=n=>String(n).padStart(6,'0');
 const eq=(a,b)=>String(a??'').trim().toLowerCase()===String(b??'').trim().toLowerCase();
-const read=()=>records.map(r=>({...r,availableForBrood:(r.saleable||0)-records.filter(b=>b.linkedHatch===r.id&&b.stage!=='cancelled').reduce((s,b)=>s+b.quantity,0)}));
+const read=()=>records.filter(r=>!r.removed).map(r=>({...r,availableForBrood:(r.saleable||0)-records.filter(b=>b.linkedHatch===r.id&&!b.removed&&b.stage!=='cancelled').reduce((s,b)=>s+b.quantity,0)}));
 function change(a,row,d){
  const r=row&&records.find(r=>r.id===row.id);
  if(a==='create'){
@@ -22,7 +22,7 @@ function change(a,row,d){
  const stage=(s)=>{if(r.stage!==s)fail('This action is not available yet.');};
  const chron=(day,min)=>{if(!day||day>A.today()||(min&&day<min))fail('Check the actual date.');};
  if(a==='sign'){stage('draft');chron(d.date);r.signedDate=d.date;r.stage='signed';}
- else if(a==='cancel'){stage('draft');r.stage='cancelled';}
+ else if(a==='cancel'){stage('draft');if(r.paid||batches.some(b=>b.contractId===r.id))fail('Only unpaid drafts without a linked customer batch can be cancelled.');r.stage='cancelled';}
  else if(a==='payment'){
    chron(d.date);
    if(!Number.isFinite(d.amount)||d.amount<=0||d.amount>r.balance||!d.reference?.trim()||r.payments.some(p=>eq(p.reference,d.reference)))fail('Check the payment amount and use a unique reference.');
@@ -36,5 +36,35 @@ function change(a,row,d){
  }
  r.version++;return read().find(x=>x.id===r.id);
 }
-A.mount(host,{view:()=>true,write:()=>true,read:async()=>read(),change:async(a,r,d)=>change(a,r,d),print:A.print});
+const batches=[];
+let batchSerial=0;
+const readBatches=()=>batches.map(b=>({...b}));
+function batchChange(action,d){
+ const states=['draft','signed','active'];
+ if(action==='register'){
+   if(!d.reference?.trim()||!d.customer?.trim()||!d.contact?.trim()||!d.date||d.date>A.today()||!Number.isSafeInteger(d.quantity)||d.quantity<1||d.quantity>100000)
+      fail('Check the customer, reference, quantity and date.');
+   if(batches.some(b=>b.kind===d.kind&&eq(b.reference,d.reference)))fail('This batch reference is already registered.');
+   const b={...d,id:(d.kind==='hatch'?'TCSH-':'TCSB-')+pad(++batchSerial),contractId:null,version:1};
+   batches.unshift(b);return {...b};
+ }
+ if(action==='remove_contract'){
+   const c=records.find(x=>x.id===d.id&&!x.removed);
+   if(!c||c.version!==d.version||c.stage!=='draft'||c.paid||c.linkedHatch||batches.some(b=>b.contractId===d.id))fail('Only an unsigned, unpaid and unlinked draft can be deleted.');
+   c.removed=true;c.version++;return {id:d.id,removed:true};
+ }
+ const b=batches.find(x=>x.id===d.id&&x.version===d.version);
+ if(!b)fail('Refresh the batch before trying again.');
+ if(action==='link'){
+   const c=records.find(c=>c.id===d.contractId&&!c.removed&&states.includes(c.stage));
+   if(!c||b.contractId||batches.some(x=>x.contractId===c.id)||b.kind!==c.kind||b.quantity!==c.quantity||!eq(b.contact,c.contact)||!eq(b.customer,c.customer))fail('Choose an unlinked contract for the same customer and quantity.');
+   b.contractId=c.id;
+ }else if(action==='unlink'){
+   const c=records.find(c=>c.id===b.contractId&&!c.removed);
+   if(!c||c.stage!=='draft'||c.paid)fail('Only a batch linked to an unpaid draft can be unlinked.');
+   b.contractId=null;
+ }else fail('Unknown action.');
+ b.version++;return {...b};
+}
+A.mount(host,{view:()=>true,write:()=>true,read:async()=>read(),change:async(a,r,d)=>change(a,r,d),readBatches:async()=>readBatches(),batchChange:async(a,d)=>batchChange(a,d),print:A.print});
 })();

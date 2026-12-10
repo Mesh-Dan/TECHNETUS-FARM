@@ -59,30 +59,50 @@ const css=`
 .tsvc-scroll{overflow:auto}.tsvc-scroll table{min-width:680px}.tsvc-doc table{width:100%;border-collapse:collapse}.tsvc-doc :is(th,td){text-align:left;padding:.3em;border-bottom:1px solid #ccd6c9;overflow-wrap:anywhere}.tsvc-doc th{width:41%}.tsvc-doc li{margin:.3em 0}.tsvc-sign{break-inside:avoid}
 #tsvc-print{display:none}@media print{body.tsvc-printing>*:not(#tsvc-print){display:none!important}body.tsvc-printing #tsvc-print{display:block;color:#162314;background:white}#tsvc-print th,#tsvc-print td{font-size:11px}#tsvc-print article{font-size:12px}.tsvc-sign{grid-template-columns:1fr 1fr}}
 `;
-function mount(host,api){
- let rows=[],mode='list',pending=false,problem='',token=0;
+function mount(host,api,landing='list'){
+ let rows=[],batches=[],batchReady=false,mode=landing,pending=false,problem='',token=0;
  const validView=()=>host.isConnected&&api.view();
  const find=id=>rows.find(r=>r.id===id);
  function frame(inner){
   host.innerHTML='<div class="head"><div><h2>Customer Service Contracts</h2><p class="muted">Hatching and brooding for named customers. Dedicated customer batches do not enter the farm’s sale stock.</p></div></div>'+
   '<section class="panel tsvc-box"><p class="tsvc-msg" role="alert">'+text(problem)+'</p>'+inner+'</section>';
  }
+ const parent=r=>batches.find(b=>b.contractId===r.id);
+ const same=(a,b)=>String(a??'').trim().toLowerCase()===String(b??'').trim().toLowerCase();
+ const matches=(b,r)=>b.kind===r.kind&&Number(b.quantity)===Number(r.quantity)&&same(b.customer,r.customer)&&same(b.contact,r.contact);
+ const allowed=r=>r&&['draft','signed','active'].includes(r.stage);
+ const eligibleRemove=r=>batchReady&&r.stage==='draft'&&!Number(r.paid)&&!r.payments?.length&&!r.linkedHatch&&!parent(r);
+ async function readBatches(){
+   if(!api.readBatches)return null;
+   try{const found=await api.readBatches();return Array.isArray(found)?found:null;}catch{return null;}
+ }
  async function refresh(){
   const key=++token;
   pending=true;frame('<p role="status">Loading agreements…</p>');
-  try{const data=await api.read();if(key!==token||!validView())return;
+  try{const [data,batchData]=await Promise.all([api.read(),readBatches()]);if(key!==token||!validView())return;
     if(!Array.isArray(data))throw Error('Could not read the service register.');
-    rows=data;problem='';
+    rows=data;batchReady=!!batchData;batches=batchData||[];problem='';
   }catch(e){if(key===token)problem=e.message||'Could not load agreements.';}
-  finally{if(key===token&&validView()){pending=false;mode='list';draw();}}
+  finally{if(key===token&&validView()){pending=false;if(mode==='detail')mode='list';draw();}}
  }
  function draw(){
   if(!validView())return;
+  const tab=api.readBatches?'<div class="tsvc-toolbar">'+button('Contracts','tab','list')+button('Hatchery customer batches','tab','hatch')+
+     button('Brooding customer batches','tab','brood')+'</div>':'';
+  if(mode==='hatch'||mode==='brood'){
+    const kind=mode, filtered=batches.filter(b=>b.kind===kind);
+    frame(tab+'<h3>'+text(headings[kind])+' customer batches</h3><p>Register a customer batch already placed or received, then link it to that customer’s contract. This register is separate from farm stock and does not post transfers or hatch results.</p>'+
+      (!batchReady?'<p role="status">Customer batches could not be read. Refresh before linking.</p>'+button('Refresh','refresh'):
+       (api.write()?button('Register customer batch','register',kind):'')+' '+button('Refresh','refresh')+
+       '<div class="tsvc-scroll"><table><thead><tr>'+['Customer batch','Existing batch reference','Customer','Quantity','Placed / received','Linked contract','Actions'].map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+
+       (filtered.map(b=>{const r=find(b.contractId);return '<tr>'+[b.id,b.reference,b.customer,b.quantity,b.date,b.contractId||'Not linked'].map(x=>'<td>'+text(x)+'</td>').join('')+
+       '<td>'+(r?button('Open contract','open',r.id):!b.contractId&&api.write()?button('Link to contract','linkBatch',b.id):'')+'</td></tr>';}).join('')||'<tr><td colspan="7">No customer batches registered.</td></tr>')+'</tbody></table></div>'));return;
+  }
   if(mode==='list'){
-   frame('<div class="tsvc-toolbar">'+(api.write()?button('New hatching agreement','new','hatch')+' '+button('New brooding agreement','new','brood'):'')+' '+button('Refresh','refresh')+'</div>'+
+   frame(tab+'<div class="tsvc-toolbar">'+(api.write()?button('New hatching agreement','new','hatch')+' '+button('New brooding agreement','new','brood'):'')+' '+button('Refresh','refresh')+'</div>'+
      '<div class="tsvc-scroll"><table><thead><tr>'+['Contract','Service','Dedicated batch','Reserved for','Quantity','Status','Total','Recorded balance','Action'].map(s=>'<th scope="col">'+s+'</th>').join('')+'</tr></thead><tbody>'+
      (rows.map(r=>'<tr>'+[
-       r.id,headings[r.kind],r.batch,r.customer,r.quantity,stages[r.stage],money(r.total*100),money(r.balance*100)].map(s=>'<td>'+text(s)+'</td>').join('')+'<td>'+button('Open agreement','open',r.id)+'</td></tr>').join('')||'<tr><td colspan="9">No service agreements recorded.</td></tr>')+
+       r.id,headings[r.kind],parent(r)?.reference||r.batch,r.customer,r.quantity,stages[r.stage],money(r.total*100),money(r.balance*100)].map(s=>'<td>'+text(s)+'</td>').join('')+'<td>'+button('Open agreement','open',r.id)+'</td></tr>').join('')||'<tr><td colspan="9">No service agreements recorded.</td></tr>')+
      '</tbody></table></div>');
   }
  }
@@ -132,18 +152,66 @@ function mount(host,api){
    return mutate('create',null,{...data,requestId});
   };
  }
+ function batchForm(kind){
+   frame(button('Back to batches','tab',kind)+'<h3>Register '+(kind==='hatch'?'a Hatchery':'a Brooding')+' customer batch</h3><form class="tsvc-fields">'+
+      field('Existing batch reference','reference','required maxlength="250"')+field('Customer name','customer','required maxlength="150"')+
+      field('Customer contact (match the contract)','contact','required maxlength="150"')+
+      field(kind==='hatch'?'Eggs placed':'Chicks received','quantity','type="number" required min="1" max="100000" step="1"')+
+      commonDate()+'<div class="tsvc-wide"><button type="submit">Register batch</button></div></form>');
+   host.querySelector('form').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));return batchMutation('register',{...d,kind,quantity:Number(d.quantity)},{tab:kind});};
+ }
+ function linkForm(b,r){
+   const fromBatch=!!b;
+   const choices=fromBatch?rows.filter(x=>allowed(x)&&!parent(x)&&matches(b,x)):batches.filter(x=>!x.contractId&&matches(x,r));
+   const home=fromBatch?{tab:b.kind}:{contract:r.id};
+   const label=fromBatch?'Matching contract':'Matching customer batch';
+   frame((fromBatch?button('Back to batches','tab',b.kind):button('Back to contract','open',r.id))+'<h3>'+label+'</h3>'+
+     '<p>Only unlinked records with the same service type, customer name, contact and quantity can be paired.</p>'+
+     (choices.length?'<form class="tsvc-fields"><label>'+label+'<select name="link" required>'+option('','Select one')+
+       choices.map(x=>option(x.id,x.id+' · '+(fromBatch?x.customer:x.reference)+' · '+x.quantity)).join('')+'</select></label><div class="tsvc-wide"><button type="submit">Save batch link</button></div></form>':
+       '<p role="status">No matching record. Check the customer details and quantity, or register the batch first.</p>'+(!fromBatch?button('Open customer batches','tab',r.kind):'') ));
+   const f=host.querySelector('form');if(f)f.onsubmit=e=>{e.preventDefault();const k=new FormData(f).get('link'),item=b||batches.find(x=>x.id===k);
+     if(item)return batchMutation('link',{id:item.id,version:item.version,contractId:r?.id||k},home);};
+ }
+ async function batchMutation(action,data,home){
+   if(pending||!api.write()||!validView())return;
+   const key=++token,b=host.querySelector('button[type="submit"]');pending=true;if(b)b.disabled=true;
+   try{
+     const saved=await api.batchChange(action,data);if(!saved?.id)throw Error('The update could not be confirmed. Refresh before retrying.');
+     if(key!==token||!validView())return;
+     if(action==='remove_contract')rows=rows.filter(r=>r.id!==saved.id);
+     else{batches=batches.filter(x=>x.id!==saved.id);batches.unshift(saved);}
+     const [fresh,freshRows]=await Promise.all([readBatches(),api.read().catch(()=>null)]);
+     if(fresh){batchReady=true;batches=fresh;}
+     if(Array.isArray(freshRows))rows=freshRows;
+     if(key!==token||!validView())return;
+     if(home.contract)summary(find(home.contract));else{mode=home.tab;draw();}
+   }catch(e){if(key===token&&validView())feedback(e.message||'Could not confirm the update.');}
+   finally{if(key===token){pending=false;if(b)b.disabled=false;}}
+ }
+ function confirmBatchAction(action,r){
+   const b=parent(r),removing=action==='remove_contract';
+   frame(button('Back to contract','open',r.id)+'<h3>'+(removing?'Delete draft contract':'Unlink customer batch')+'</h3><p>'+
+     (removing?'This unsigned, unpaid, unlinked draft will be removed from the register. Its audit history is retained.':'The batch stays in the customer-batch register. Only its link to this draft will be removed.')+'</p>'+
+     '<form class="tsvc-fields"><label class="tsvc-wide"><span><input type="checkbox" required> I confirm this change.</span></label><div class="tsvc-wide"><button type="submit">'+(removing?'Delete draft':'Unlink batch')+'</button></div></form>');
+   host.querySelector('form').onsubmit=e=>{e.preventDefault();return removing?batchMutation(action,{id:r.id,version:r.version},{tab:'list'}):batchMutation(action,{id:b.id,version:b.version},{contract:r.id});};
+ }
  function summary(r){
   if(!r)return draw();mode='detail';
   const signed=r.stage==='signed',active=r.stage==='active',draft=r.stage==='draft';
-  const t=r.actualStart||r.startDate, h=r.kind==='hatch';
+  const t=r.actualStart||r.startDate, h=r.kind==='hatch', b=parent(r);
   frame(button('Back','back')+'<h3>'+text(r.id)+' · '+text(headings[r.kind])+'</h3>'+
    '<p><strong>'+text(r.batch)+'</strong> · Reserved for <strong>'+text(r.customer)+'</strong> · '+text(stages[r.stage])+'</p>'+
+   (batchReady?'<p>Linked customer '+(h?'egg':'brooding')+' batch: '+(b?'<strong>'+text(b.reference)+'</strong> · '+text(b.id):'Not linked')+'</p>':'')+
    '<p>Quantity '+text(r.quantity)+' · Total '+money(r.total*100)+' · Upfront '+money(r.upfront*100)+' · Received '+money(r.paid*100)+' · Balance '+money(r.balance*100)+'</p>'+
    (h?'<p>Planned transfer '+text(plus(t,18))+' · Expected hatch '+text(plus(t,21))+(r.actualTransfer?' · Transferred '+text(r.actualTransfer):'')+'</p>':'<p>Agreed collection '+text(r.endDate||'Not set')+'</p>')+
    (r.actualEnd?'<p>Actual '+(h?'hatch':'handover')+' '+text(r.actualEnd)+' · '+text(r.result)+' '+(h?'hatched ('+(100*r.result/r.quantity).toFixed(1)+'%); '+r.saleable+' verified saleable':'returned')+'</p>':'')+
    (r.payments?.length?'<ul>'+r.payments.map(p=>'<li>'+text(p.date)+' · '+money(p.amount*100)+' · '+text(p.reference)+'</li>').join('')+'</ul>':'')+
    '<p class="muted">Payments here track amounts received for the contract. They don’t create accounting or cash ledger entries.</p><div class="tsvc-toolbar">'+button('Print agreement','print',r.id)+
-   (api.write()?(draft?button('Confirm both parties signed','sign',r.id)+(!r.paid?button('Cancel draft','cancel',r.id):''):'')+
+   (api.write()?(batchReady&&allowed(r)&&!b?button('Link existing customer batch','linkContract',r.id):'')+
+   (batchReady&&b&&draft&&!Number(r.paid)?button('Unlink batch','unlink',r.id):'')+
+   (eligibleRemove(r)?button('Delete draft contract','remove_contract',r.id):'')+
+   (draft?button('Confirm both parties signed','sign',r.id)+(!r.paid&&!b?button('Cancel draft','cancel',r.id):''):'')+
    (r.stage!=='cancelled'&&r.balance>0?button('Record payment','payment',r.id):'')+
    (signed?button('Confirm work started','start',r.id):'')+
    (active?(h&&!r.actualTransfer?button('Record actual transfer','transfer',r.id):'')+button(h?'Record hatch result':'Record collection','finish',r.id):''):'')+'</div>');
@@ -181,10 +249,16 @@ function mount(host,api){
    const a=b.dataset.tsvc,id=b.dataset.id,r=find(id);
    if(a==='back'){mode='list';return draw();}
    if(a==='refresh')return refresh();
+   if(a==='tab'){mode=id;return draw();}
+   if(a==='register'&&api.write()&&batchReady)return batchForm(id);
+   if(a==='linkBatch'&&api.write()&&batchReady){const b=batches.find(x=>x.id===id&&!x.contractId);if(b)return linkForm(b,null);}
+   if(a==='linkContract'&&api.write()&&batchReady&&allowed(r)&&!parent(r))return linkForm(null,r);
+   if(a==='remove_contract'&&api.write()&&r&&eligibleRemove(r))return confirmBatchAction(a,r);
+   if(a==='unlink'&&api.write()&&r?.stage==='draft'&&!Number(r.paid)&&parent(r))return confirmBatchAction(a,r);
    if(a==='new'&&api.write())return showForm(id);
    if(a==='open')return summary(r);
    if(a==='print'&&r)return api.print(printBody(model(r)));
-   if(r&&api.write())return step(a,r);
+   if(r&&api.write()&&['sign','payment','start','finish','cancel','transfer'].includes(a))return step(a,r);
  };
  host.addEventListener('click',events);refresh();
  return ()=>{token++;host.removeEventListener('click',events);};
