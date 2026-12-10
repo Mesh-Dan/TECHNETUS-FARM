@@ -1,7 +1,8 @@
 (() => {
   'use strict';
   const enabled = location.hostname === 'technetus-farm.vercel.app' ||
-    (location.hostname === '127.0.0.1' && window.TECHNESTUS_TEST_SHARED === true);
+    (location.hostname === '127.0.0.1' && window.TECHNESTUS_TEST_SHARED === true) ||
+    (location.pathname.endsWith('/reservation-deletion-preview.html') && window.TECHNESTUS_DEMO_RESERVATIONS === true);
   if (!enabled) return;
 
   const ui = { open:false, owner:null, data:null, error:'', loading:false, writing:false, stockFilter:null };
@@ -22,7 +23,7 @@
   };
   const safe=n=>esc(String(n??''));
   const td=v=>'<td>'+safe(v)+'</td>';
-  const button=(name,event,id='')=>'<button type="button" data-shared="'+event+'" data-id="'+safe(id)+'">'+safe(name)+'</button>';
+  const button=(name,event,id='')=>'<button type="button"'+(event==='remove'?' class="danger"':'')+' data-shared="'+event+'" data-id="'+safe(id)+'">'+safe(name)+'</button>';
   const table=(cols,rows)=>'<div class="scroll"><table><thead><tr>'+cols.map(c=>'<th scope="col">'+safe(c)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+cols.length+'" class="empty">No entries.</td></tr>')+'</tbody></table></div>';
   const write=()=>canWrite('sales');
   async function load(){
@@ -71,10 +72,43 @@
       row('Comparison: hatch the whole order',money(m.compareOwn))+
       row('Comparison: outsource the whole order',money(m.compareOut)));
   }
+  const canRemove=b=>!ui.error&&write()&&b?.canRemove===true;
+  const deleteButton=b=>canRemove(b)?button('Delete reservation','remove',b.id):'';
+  function removeBooking(b){
+    if(!canRemove(b)||ui.writing)return;
+    const owner=sessionUser.id;
+    openModal('Delete reservation','<form id="shr-delete"><p>Remove <strong>'+safe(b.customer)+'</strong> from the reservations list? '+(b.stage==='open'?'Any birds reserved for this booking will be released. ':'')+'The audit trail will keep a record. No sale, payment or physical stock will change.</p>'+
+      '<p role="alert" id="shr-deleteError"></p><div class="toolbar"><button class="danger" type="submit">Delete reservation</button><button type="button" id="shr-keep">Keep reservation</button></div></form>');
+    const f=document.querySelector('#shr-delete'),submit=f.querySelector('button[type="submit"]'),keep=f.querySelector('#shr-keep'),err=f.querySelector('#shr-deleteError');
+    keep.onclick=()=>closeModal();
+    f.onsubmit=async e=>{
+      e.preventDefault();if(owner!==sessionUser?.id||!canRemove(b)||ui.writing||submit.disabled)return;
+      ui.writing=true;submit.disabled=keep.disabled=true;err.textContent='';
+      let removed=false;
+      try{
+        const {data,error}=await supabaseClient.rpc('technestus_remove_reservation',{p_id:b.id,p_version:b.version});
+        if(owner!==sessionUser?.id)return;
+        if(data?.status==='conflict') {err.textContent='This reservation changed or was already removed. Close this form and refresh the list.';return;}
+        if(error||data?.status!=='ok'){
+          err.textContent=error?.message?.startsWith('Only unpaid bookings')?error.message:cashError();
+          return;
+        }
+        removed=true;
+      }catch{if(owner===sessionUser?.id)err.textContent=cashError();}
+      finally{if(owner===sessionUser?.id){ui.writing=false;keep.disabled=false;submit.disabled=true;}}
+      if(removed&&owner===sessionUser?.id){
+        ui.data.bookings=ui.data.bookings.filter(x=>x.id!==b.id);
+        if(f.isConnected)closeModal();
+        if(ui.open&&page==='sales')render();
+        await load();
+      }
+    };
+  }
   function details(b){
     const m=calc(b);
     openModal('Reservation details','<p><strong>'+safe(b.customer)+'</strong> · '+safe(b.stage)+'</p><p>Pickup: '+safe(b.actualDate||b.date)+' · Last changed by '+safe(b.updatedBy||'—')+(b.updatedAt?' on '+safe(new Date(b.updatedAt).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})):'')+'</p>'+
-      (b.saleId?'<p>Posted Sales record: '+safe(b.saleId)+'. No separate sale needs to be entered.</p>':'')+result(b,m&&b.posted?{...m,...b.posted}:m)+(ui.data?.paymentsEnabled?'<section class="panel"><h3>Deposit and balance history</h3><div id="shr-paymentHistory" role="status">Loading payment history…</div></section>':''));
+      (b.saleId?'<p>Posted Sales record: '+safe(b.saleId)+'. No separate sale needs to be entered.</p>':'')+result(b,m&&b.posted?{...m,...b.posted}:m)+(ui.data?.paymentsEnabled?'<section class="panel"><h3>Deposit and balance history</h3><div id="shr-paymentHistory" role="status">Loading payment history…</div></section>':'')+deleteButton(b));
+    const remove=document.querySelector('#modal [data-shared="remove"]');if(remove)remove.onclick=()=>removeBooking(b);
     if(ui.data?.paymentsEnabled)void history(b);
   }
   const paymentLabel={deposit:'Deposit received',refund:'Deposit refund recorded',balance:'Balance payment received'};
@@ -211,7 +245,7 @@
     const rows=bookings?.map(b=>{
       const m=b.posted??calc(b);
       return '<tr>'+td(b.customer)+td(b.actualDate||b.date)+td(b.quantity)+td(b.outside)+td(b.stage)+td(money(m?.profit))+td(money(b.paymentSummary?.totalPaid??m?.cash))+td(money(b.paymentSummary?.balance??(b.stage==='closed'&&m?m.revenue-m.cash:null)))+
-        '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+
+        '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+deleteButton(b)+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.balance)>0?button('Record deposit','deposit',b.id):'')+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.deposits)>0?button('Record refund','refund',b.id):'')+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='closed'&&Number(b.paymentSummary?.balance)>0?button('Record balance payment','balance',b.id):'')+
@@ -233,6 +267,7 @@
       if(a==='new')return edit();
       const b=d?.bookings.find(x=>x.id===id);if(!b)return;
       if(a==='details')return details(b);
+      if(a==='remove')return removeBooking(b);
       if(a==='portal')return window.technestusManageCustomerLink?.(b);
       if(['deposit','refund','balance'].includes(a))return payment(b,a);
       if(a==='edit')return edit(b);

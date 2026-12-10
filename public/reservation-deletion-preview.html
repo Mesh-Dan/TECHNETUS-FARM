@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Technestus | Reservation deletion preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui;color:#25351b;background:#f5fbef}header{background:#4f8a3d;color:white;border-bottom:4px solid #ffd93d;padding:1rem max(1rem,calc((100% - 70rem)/2))}header strong{display:block;font-size:1.1rem}
+main{max-width:72rem;margin:auto;padding:1rem}.head,.toolbar{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}.head{justify-content:space-between}.head h2{margin-bottom:.25rem}.head p{margin-top:0}
+.panel{padding:1rem;background:white;border:1px solid #a8d98b;border-radius:14px;margin:1rem 0}.panel h3{margin-top:0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:.65rem;border-bottom:1px solid #d6e8c9;vertical-align:top}th{background:#eef7e9}
+button{border:1px solid #a8d98b;background:#e4f3db;padding:.55rem .7rem;color:#25351b;border-radius:8px;font:600 .9rem system-ui;cursor:pointer}button[data-shared=remove],#shr-delete button[type=submit]{background:#fff2f0;color:#86251c;border-color:#d5a19a}button:disabled{opacity:.45;cursor:not-allowed}
+#modal{display:none;position:fixed;inset:0;background:#18241899;padding:1rem;place-items:center;z-index:1}#modal.show{display:grid}#modal section{background:white;width:min(100%,39rem);max-height:90vh;overflow:auto;border-radius:15px;padding:1.25rem}#modal h2{margin:.1rem 0}
+.note{padding:.7rem;background:#fff9d7;border-left:4px solid #ffd93d}
+</style></head><body>
+<header><strong>Technestus Farm ERP</strong> Feature preview · Sample records only</header>
+<main><p class="note">Try <strong>Details → Delete reservation</strong> on the sample duplicate. The paid and completed bookings stay protected. This preview never connects to the live ERP.</p><div id="main"></div></main>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><section><div class="head"><h2 id="mtitle"></h2><button type="button" id="demo-close" aria-label="Close">×</button></div><div id="mbody"></div></section></div>
+<script src="./reservation-deletion-preview.js"></script><script src="./reservations-shared.js"></script>
+<script src="./reservation-deletion-preview-start.js"></script>
+</body></html>
