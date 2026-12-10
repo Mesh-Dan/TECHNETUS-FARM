@@ -577,10 +577,10 @@ async function queueDiff() {
       p_module:c.module,p_record_id:String(c.id),p_payload:c.row,p_deleted:c.deleted,p_expected_version:prior
     });
     if (farmEpoch !== epoch || !sessionUser) return false;
-    if (error?.message?.startsWith('Duplicate check: ')) {
+    if (error?.message?.startsWith('Duplicate check: ') || error?.message?.startsWith('Sale links: ')) {
       db = structuredClone(farmSnapshot);
       setCloudStatus('Not saved: duplicate check');
-      alert(error.message.slice('Duplicate check: '.length));
+      alert(error.message.replace(/^(Duplicate check|Sale links): /,''));
       return false;
     }
     if (error && ['This month is closed','A supplier payment in a closed month','This supplier bill includes','This invoice link would','Use a valid posting date'].some(prefix=>error.message?.startsWith(prefix))) {
