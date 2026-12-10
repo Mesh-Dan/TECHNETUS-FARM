@@ -27,9 +27,10 @@ publishable key is used by the web client. Do not share management tokens.
 After activation, verify the project's passkey authentication options endpoint
 responds with the expected production RP ID. Then use an authorized account on
 the production ERP: password sign-in → **Manage passkeys** → **Add a passkey** →
-approve on a trusted device → sign out → **Sign in with a passkey**. Check password
+approve on a trusted device → sign out → tap the email field and select the passkey offered by your browser. Check password
 fallback and sign-out manually. A passkey sign-in uses the same ERP profile and
 access checks as a password sign-in. An ERP-disabled user cannot enter either way.
 
-The `passkey-preview.html` demo is intentionally disconnected; do not use it to
-test real credentials or claim that the project setting is already enabled.
+On browsers that support conditional passkey autofill, tapping the email
+field lets the browser offer an enrolled credential without a separate button.
+On unsupported browsers, use the usual email and password fields.

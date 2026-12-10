@@ -1,14 +1,12 @@
 (() => {
   'use strict';
   const production = 'https://technetus-farm.vercel.app';
-  const sample = () => window.TECHNESTUS_PASSKEY_SAMPLE === true &&
-    location.pathname.endsWith('/passkey-preview.html');
   const supports = () => window.isSecureContext && typeof window.PublicKeyCredential === 'function' &&
     typeof navigator.credentials?.get === 'function' && typeof navigator.credentials?.create === 'function';
-  const allowed = () => sample() || (location.origin === production && supports());
+  const allowed = () => location.origin === production && supports();
   const auth = () => supabaseClient?.auth;
-  const online = () => sample() || navigator.onLine;
-  let challenge = null, settingsBusy = false;
+  const online = () => navigator.onLine;
+  let challenge = null, conditional = null, settingsBusy = false;
   const problem = e => {
     if (e?.code === 'passkey_disabled') return 'Passkey sign-in is not enabled yet. Use your password.';
     if (e?.code === 'webauthn_challenge_expired') return 'The request expired. Try again.';
@@ -17,36 +15,55 @@
       return 'The device did not finish the passkey request. Try again or use your password.';
     return 'Could not complete the passkey request. Use your password or try again.';
   };
-  async function signIn() {
-    if (!allowed() || loginPending || sessionUser || !auth()?.signInWithPasskey) return;
-    showAuthError('');
-    if (!online()) return showAuthError('Connect to the internet to sign in.');
-    const button = document.getElementById('erpPasskeyLogin');
+  const cancelConditional = () => {
+    const request = conditional;
+    conditional = null;
+    request?.controller.abort();
+  };
+
+  async function offerOnEmail() {
+    const api = auth()?.passkey;
+    if (sessionUser || loginPending || !online() || !api) return;
+    if (conditional && Date.now() < conditional.refreshAt) return;
+    cancelConditional();
+    const request = {controller:new AbortController(),refreshAt:Date.now()+240000};
+    conditional = request;
+    const current = () => conditional === request && !request.controller.signal.aborted && !sessionUser;
+    let selected = false;
     const submit = document.querySelector('#loginForm button[type=submit]');
-    const request = new AbortController();
-    challenge = request;
-    loginPending = true;
-    button.disabled = true;
-    if (submit) submit.disabled = true;
-    button.textContent = 'Waiting for your device…';
-    resetSignInFields();
     try {
-      const {data,error} = await auth().signInWithPasskey({options:{signal:request.signal}});
-      if (request.signal.aborted) {
-        if (data?.session) await auth().signOut({scope:'local'});
+      const {data,error} = await api.startAuthentication();
+      if (!current() || loginPending || error || !data?.challenge_id || !data?.options) return;
+      if (data.options.rpId !== location.hostname) return;
+      const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(data.options);
+      const credential = await navigator.credentials.get({
+        mediation:'conditional', publicKey, signal:request.controller.signal
+      });
+      if (!credential || !current() || loginPending) return;
+      selected = true;
+      loginPending = true;
+      if (submit) submit.disabled = true;
+      showAuthError('');
+      const {data:verified,error:verificationError} = await api.verifyAuthentication({
+        challengeId:data.challenge_id,credential:credential.toJSON()
+      });
+      if (!current()) {
+        if (verified?.session) await auth().signOut({scope:'local'});
         return;
       }
-      if (error || !data?.user || !data?.session) throw error || new Error('Missing session');
-      try { await activateUser(data.user,'passkey'); }
+      if (verificationError || !verified?.session || !verified?.user) {
+        showAuthError(problem(verificationError));return;
+      }
+      try { await activateUser(verified.user,'passkey');resetSignInFields(); }
       catch (e) { showAuthError(e.message); }
     } catch (e) {
-      if (!request.signal.aborted) showAuthError(problem(e));
+      if (current() && selected) showAuthError(problem(e));
     } finally {
-      if (challenge === request) challenge = null;
-      loginPending = false;
-      button.disabled = false;
-      if (submit) submit.disabled = false;
-      button.textContent = 'Sign in with a passkey';
+      if (conditional === request) conditional = null;
+      if (selected) {
+        loginPending = false;
+        if (submit) submit.disabled = false;
+      }
     }
   }
 
@@ -62,7 +79,7 @@
     const passwordSession = () => signInMethod === 'password';
     add.hidden = !passwordSession();
     panel.querySelector('#erpPasskeySetupNote').textContent = passwordSession()
-      ? 'Next time, tap “Sign in with a passkey.” Your password will still work.'
+      ? 'Next time, tap the email field and choose the sign-in option your device offers. Your password will still work.'
       : 'To add a passkey, sign out and sign back in using your ERP password first.';
     const busy = value => {
       settingsBusy = value;
@@ -118,15 +135,22 @@
   }
 
   window.technestusPasskeyAllowed = allowed;
-  window.technestusCancelPasskey = () => challenge?.abort();
-  window.technestusWirePasskeys = () => {
-    const button = document.getElementById('erpPasskeyLogin');
+  window.technestusCancelPasskey = () => {cancelConditional();challenge?.abort();};
+  window.technestusWirePasskeys = async () => {
     const settings = document.getElementById('erpPasskeySettings');
-    if (!button || !allowed() || !auth()?.signInWithPasskey) return;
-    button.hidden = false;
+    const email = document.getElementById('erpSignInEmail');
+    if (!allowed() || !auth()?.passkey) return;
+    if (settings) settings.onclick = showSettings;
+    if (!email || typeof window.PublicKeyCredential?.isConditionalMediationAvailable !== 'function' ||
+        typeof window.PublicKeyCredential?.parseRequestOptionsFromJSON !== 'function') return;
+    try {
+      if (!await PublicKeyCredential.isConditionalMediationAvailable()) return;
+    } catch {return;}
+    email.setAttribute('autocomplete','username webauthn');
     const hint = document.getElementById('erpPasskeyHint');
     if (hint) hint.hidden = false;
-    button.onclick = signIn;
-    if (settings) settings.onclick = showSettings;
+    email.addEventListener('focus',offerOnEmail);
+    email.addEventListener('click',offerOnEmail);
+    void offerOnEmail();
   };
 })();

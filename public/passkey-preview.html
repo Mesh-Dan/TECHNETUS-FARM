@@ -1,9 +1,0 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Technestus ERP | Passkey sign-in preview</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#f5fbef;color:#25351b;font:16px system-ui}header{padding:1rem;background:#4f8a3d;color:white;border-bottom:4px solid #ffd93d}main{max-width:35rem;margin:1.5rem auto;padding:1rem}section,.card{background:white;border:1px solid #a8d98b;border-radius:14px;padding:1rem}header strong,button{font-weight:650}button{font:inherit;color:#25351b;background:#ffd93d;border:1px solid #ad9d52;border-radius:8px;padding:.6rem .85rem;margin:.3rem .3rem .15rem 0}button.secondary{background:#e5f3dd;border-color:#a8d98b}button:disabled{opacity:.5}#modal{display:none;margin-top:1rem}#modal.show{display:block}#authError{color:#8c321f}p{line-height:1.46}#erpPasskeyList{padding-left:1.4rem}</style></head>
-<body><header><strong>Technestus Farm ERP</strong> · Passkey preview</header><main>
-<p>This is a simulation. It never connects to the live ERP, asks for your password or prompts for your fingerprint.</p>
-<div id="authGate" class="card"><h1>Sign in</h1><form id="loginForm"><button type="submit">Try sample password sign-in</button></form>
-<button type="button" class="secondary" id="erpPasskeyLogin" hidden>Sign in with a passkey</button><p id="erpPasskeyHint" hidden>Use this after adding a passkey to your account.</p><p id="authError" role="alert"></p></div>
-<div id="demoAccount" class="card" hidden><h2>Signed in to the sample account</h2><button id="erpPasskeySettings" type="button">Manage passkeys</button><button id="demoSignout" type="button" class="secondary">Sign out</button></div>
-<div id="modal"><h2 id="mtitle"></h2><div id="mbody"></div></div>
-</main><script src="./passkey-preview.js"></script><script src="./erp-passkeys.js"></script><script src="./passkey-preview-start.js"></script></body></html>

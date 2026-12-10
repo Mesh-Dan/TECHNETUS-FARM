@@ -204,6 +204,7 @@ async function login(event) {
     'button[type="submit"]'
   );
 
+  window.technestusCancelPasskey?.();
   loginPending = true;
   button.disabled = true;
   button.textContent = "Signing in...";
