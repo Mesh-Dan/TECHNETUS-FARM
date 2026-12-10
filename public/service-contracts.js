@@ -71,7 +71,8 @@ function mount(host,api,landing='list'){
  const same=(a,b)=>String(a??'').trim().toLowerCase()===String(b??'').trim().toLowerCase();
  const matches=(b,r)=>b.kind===r.kind&&Number(b.quantity)===Number(r.quantity)&&same(b.customer,r.customer)&&same(b.contact,r.contact);
  const allowed=r=>r&&['draft','signed','active'].includes(r.stage);
- const eligibleRemove=r=>batchReady&&r.stage==='draft'&&!Number(r.paid)&&!r.payments?.length&&!r.linkedHatch&&!parent(r);
+ const eligibleRemove=r=>batchReady&&['draft','cancelled'].includes(r.stage)&&!r.signedDate&&!r.actualStart&&!Number(r.paid)&&!r.payments?.length&&!r.linkedHatch&&!parent(r);
+ const removeLabel=r=>r.stage==='cancelled'?'Delete contract':'Delete draft contract';
  async function readBatches(){
    if(!api.readBatches)return null;
    try{const found=await api.readBatches();return Array.isArray(found)?found:null;}catch{return null;}
@@ -191,9 +192,9 @@ function mount(host,api,landing='list'){
  }
  function confirmBatchAction(action,r){
    const b=parent(r),removing=action==='remove_contract';
-   frame(button('Back to contract','open',r.id)+'<h3>'+(removing?'Delete draft contract':'Unlink customer batch')+'</h3><p>'+
-     (removing?'This unsigned, unpaid, unlinked draft will be removed from the register. Its audit history is retained.':'The batch stays in the customer-batch register. Only its link to this draft will be removed.')+'</p>'+
-     '<form class="tsvc-fields"><label class="tsvc-wide"><span><input type="checkbox" required> I confirm this change.</span></label><div class="tsvc-wide"><button type="submit">'+(removing?'Delete draft':'Unlink batch')+'</button></div></form>');
+   frame(button('Back to contract','open',r.id)+'<h3>'+(removing?removeLabel(r):'Unlink customer batch')+'</h3><p>'+
+     (removing?'This unsigned, unpaid, unlinked '+(r.stage==='cancelled'?'cancelled contract':'draft')+' will be removed from the register. Its audit history is retained.':'The batch stays in the customer-batch register. Only its link to this draft will be removed.')+'</p>'+
+     '<form class="tsvc-fields"><label class="tsvc-wide"><span><input type="checkbox" required> I confirm this change.</span></label><div class="tsvc-wide"><button type="submit">'+(removing?removeLabel(r):'Unlink batch')+'</button></div></form>');
    host.querySelector('form').onsubmit=e=>{e.preventDefault();return removing?batchMutation(action,{id:r.id,version:r.version},{tab:'list'}):batchMutation(action,{id:b.id,version:b.version},{contract:r.id});};
  }
  function summary(r){
@@ -208,9 +209,8 @@ function mount(host,api,landing='list'){
    (r.actualEnd?'<p>Actual '+(h?'hatch':'handover')+' '+text(r.actualEnd)+' · '+text(r.result)+' '+(h?'hatched ('+(100*r.result/r.quantity).toFixed(1)+'%); '+r.saleable+' verified saleable':'returned')+'</p>':'')+
    (r.payments?.length?'<ul>'+r.payments.map(p=>'<li>'+text(p.date)+' · '+money(p.amount*100)+' · '+text(p.reference)+'</li>').join('')+'</ul>':'')+
    '<p class="muted">Payments here track amounts received for the contract. They don’t create accounting or cash ledger entries.</p><div class="tsvc-toolbar">'+button('Print agreement','print',r.id)+
-   (api.write()?(batchReady&&allowed(r)&&!b?button('Link existing customer batch','linkContract',r.id):'')+
+   (api.write()?(eligibleRemove(r)?button(removeLabel(r),'remove_contract',r.id):'')+(batchReady&&allowed(r)&&!b?button('Link existing customer batch','linkContract',r.id):'')+
    (batchReady&&b&&draft&&!Number(r.paid)?button('Unlink batch','unlink',r.id):'')+
-   (eligibleRemove(r)?button('Delete draft contract','remove_contract',r.id):'')+
    (draft?button('Confirm both parties signed','sign',r.id)+(!r.paid&&!b?button('Cancel draft','cancel',r.id):''):'')+
    (r.stage!=='cancelled'&&r.balance>0?button('Record payment','payment',r.id):'')+
    (signed?button('Confirm work started','start',r.id):'')+

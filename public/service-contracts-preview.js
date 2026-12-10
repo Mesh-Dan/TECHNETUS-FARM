@@ -1,7 +1,9 @@
 (()=>{
 'use strict';
 const A=window.TechnestusServiceContracts,host=document.querySelector('#main');
-let serial=0;const records=[];
+let serial=0;const records=[{id:'TCHC-DEMO-CANCEL',batch:'TCHS-DEMO-CANCEL',kind:'hatch',source:'customer_eggs',
+ customer:'Sample Customer',contact:'sample only',breed:'Sample breed',sourceRef:'',quantity:20,eggPrice:0,servicePrice:20,transport:0,eggTotal:0,serviceTotal:400,total:400,upfront:400,
+ startDate:A.today(),terms:'Full amount before start.',notes:'',paid:0,balance:400,stage:'cancelled',version:2,payments:[]}];
 const fail=s=>{throw Error(s);};
 const pad=n=>String(n).padStart(6,'0');
 const eq=(a,b)=>String(a??'').trim().toLowerCase()===String(b??'').trim().toLowerCase();
@@ -50,7 +52,7 @@ function batchChange(action,d){
  }
  if(action==='remove_contract'){
    const c=records.find(x=>x.id===d.id&&!x.removed);
-   if(!c||c.version!==d.version||c.stage!=='draft'||c.paid||c.linkedHatch||batches.some(b=>b.contractId===d.id))fail('Only an unsigned, unpaid and unlinked draft can be deleted.');
+   if(!c||c.version!==d.version||!['draft','cancelled'].includes(c.stage)||c.signedDate||c.actualStart||c.paid||c.linkedHatch||batches.some(b=>b.contractId===d.id))fail('Only an unsigned, unpaid and unlinked draft or cancelled contract can be deleted.');
    c.removed=true;c.version++;return {id:d.id,removed:true};
  }
  const b=batches.find(x=>x.id===d.id&&x.version===d.version);
