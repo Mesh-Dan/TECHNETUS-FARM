@@ -61,7 +61,7 @@
    }}finally{if(tick===epoch){busy=false;form?.querySelectorAll('button').forEach(b=>b.disabled=false);}}
   }
   function tools(){
-   return (api.can('lot')?button('Receive outsourced batch','lot'):'')+' '+(api.can('sale')?button('Record direct farm sale','sale'):'')+
+   return (api.can('lot')?button('Receive outsourced batch','lot'):'')+' '+(api.can('sale')?button(api.directEntry?'Record direct sale':'Record direct farm sale','sale'):'')+
      ' '+(api.can('alloc')?button('Link supplier lots to a reservation','alloc'):'');
   }
   function linkReview(){
@@ -148,6 +148,7 @@
     for(const b of host.querySelectorAll('[data-bst-action]'))b.onclick=()=>{
      const act=b.dataset.bstAction,id=b.dataset.id;
      if(act==='refresh'){void read();return;}
+     if(act==='sale'&&api.directEntry){api.directEntry();return;}
      if(act==='print'){void print();return;}
      if(act==='unlink'){const current=which();if(current&&confirm('Remove this expense link from the report? The accounting expense stays.'))void action('expense',{p_expense:id,p_kind:'remove',p_target:String(current.key)},'Reporting link removed.');return;}
      sel=id;mode=act==='back'?'overview':act;msg='';draw();

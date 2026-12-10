@@ -28,7 +28,7 @@
  }
  const ui=window.TechnestusBatchSalesUI.make({view:()=>see()&&page===route,can,read,
    write:(act,p)=>{if(!can(act))throw Error('Your role cannot make this change.');return call(names[act],p);},
-   saleId:()=>String(uid())});
+   saleId:()=>String(uid()),directEntry:()=>window.technestusOpenDirectSale?.()});
  let owner;
  const oldGo=go,oldRender=render,oldNav=nav;
  function button(){

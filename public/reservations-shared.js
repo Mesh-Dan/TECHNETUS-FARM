@@ -48,7 +48,7 @@
       const {data,error}=await supabaseClient.rpc('technestus_reservation_change',{p_action:action,p_id:id,p_version:version??null,p_details:details??null,p_pickup:pickup??null});
       if(owner!==sessionUser?.id)return {message:'Your account changed.'};
       if(data?.status==='conflict')return {message:'This booking changed on another device. Close the form, refresh and reopen it.'};
-      if(error||data?.status!=='ok')return {message:(errors.some(e=>error?.message?.startsWith(e))||error?.message?.startsWith('Duplicate check: '))?error.message:cashError()};
+      if(error||data?.status!=='ok')return {message:(errors.some(e=>error?.message?.startsWith(e))||error?.message?.startsWith('Duplicate check: ')||error?.message?.startsWith('Sale links: '))?error.message:cashError()};
       return data;
     }catch{return {message:cashError()};}
     finally{if(owner===sessionUser?.id)ui.writing=false;}
@@ -247,10 +247,12 @@
   function display(main){
     const stale=!!ui.error;
     const d=ui.data;
-    const bookings=d?.bookings.filter(b=>!ui.stockFilter||(b.stage==='open'&&String(b.stock)===ui.stockFilter&&Number(b.quantity)>Number(b.outside)));
+    const directById=new Set((db.sales||[]).filter(s=>s.saleChannel==='direct').map(s=>String(s.reservation_id)));
+    const bookings=d?.bookings.filter(b=>(!directById.has(String(b.id))||Number(b.paymentSummary?.balance)>0)&&
+      (!ui.stockFilter||(b.stage==='open'&&String(b.stock)===ui.stockFilter&&Number(b.quantity)>Number(b.outside))));
     const rows=bookings?.map(b=>{
       const m=b.posted??calc(b);
-      return '<tr>'+td(b.customer)+td(b.actualDate||b.date)+td(b.quantity)+td(b.outside)+td(b.stage)+td(money(m?.profit))+td(money(b.paymentSummary?.totalPaid??m?.cash))+td(money(b.paymentSummary?.balance??(b.stage==='closed'&&m?m.revenue-m.cash:null)))+
+      return '<tr>'+td(b.customer)+td(b.actualDate||b.date)+td(b.quantity)+td(b.outside)+td(directById.has(String(b.id))?'Direct sale balance':b.stage)+td(money(m?.profit))+td(money(b.paymentSummary?.totalPaid??m?.cash))+td(money(b.paymentSummary?.balance??(b.stage==='closed'&&m?m.revenue-m.cash:null)))+
         '<td class="toolbar">'+button('Details','details',b.id)+(!stale&&write()&&b.stage==='open'?button('Edit booking','edit',b.id)+button('Confirm pickup','pickup',b.id)+button('Cancel booking','cancel',b.id):'')+deleteButton(b)+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.balance)>0?button('Record deposit','deposit',b.id):'')+
         (!stale&&write()&&d.paymentsEnabled&&b.stage==='open'&&Number(b.paymentSummary?.deposits)>0?button('Record refund','refund',b.id):'')+
@@ -285,13 +287,19 @@
       }
     };});
   }
-  window.openTechnestusSharedReservations=(stockId=null)=>{
+  window.openTechnestusSharedReservations=(stockId=null,bookingId=null)=>{
     if(!canView('sales'))return;
     if(ui.owner!==sessionUser.id)Object.assign(ui,{owner:sessionUser.id,data:null,error:'',loading:false,writing:false});
     ui.stockFilter=stockId!==null&&/^[1-9][0-9]{0,15}$/.test(String(stockId))?String(stockId):null;
     ui.open=true;
     go('sales');
-    void load();
+    const owner=sessionUser.id;
+    void load().then(()=>{
+      if(!bookingId||owner!==sessionUser?.id||!ui.open||page!=='sales')return;
+      const b=ui.data?.bookings?.find(x=>String(x.id)===String(bookingId));
+      if(!b)return alert('The linked reservation could not be loaded.');
+      details(b);
+    });
   };
   const oldRender=render;
   render=function(){
