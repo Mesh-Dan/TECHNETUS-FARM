@@ -7,6 +7,7 @@ let supabaseClient = null;
 let sessionUser = null;
 let userProfile = null;
 let loginPending = false;
+let signInMethod = null;
 
 const MODULES = [
   "dashboard",
@@ -153,12 +154,14 @@ async function init() {
       auth: {
         persistSession: false,
         detectSessionInUrl: false,
-        autoRefreshToken: true
+        autoRefreshToken: true,
+        ...(window.technestusPasskeyAllowed?.() ? {experimental:{passkey:true}} : {})
       }
     });
     // There is intentionally no getUser/getSession on startup. A fresh page
     // always waits for a manual sign-in, while the current page can stay usable.
     setCloudStatus("Sign-in required");
+    window.technestusWirePasskeys?.();
   } catch (error) {
     setCloudStatus("Connection error");
     showAuthError(error.message);
@@ -168,6 +171,7 @@ async function init() {
 // Do not restore a signed-in ERP from the back/forward cache.
 window.addEventListener("pagehide", event => {
   if (event.persisted) {
+    window.technestusCancelPasskey?.();
     resetSignInFields();
     showLogin();
   }
@@ -218,7 +222,7 @@ async function login(event) {
       throw new Error("Login was not successful.");
     }
 
-    await activateUser(data.user);
+    await activateUser(data.user, "password");
     resetSignInFields();
 
   } catch (error) {
@@ -230,7 +234,7 @@ async function login(event) {
   }
 }
 
-async function activateUser(user) {
+async function activateUser(user, method = null) {
   const { data, error } = await supabaseClient
     .from("profiles")
     .select("id, full_name, role, permissions, write_permissions, active")
@@ -255,6 +259,9 @@ async function activateUser(user) {
   resetFarmRecords();
   userProfile = data;
   sessionUser = user;
+  signInMethod = method;
+  const passkeySettings = document.getElementById("erpPasskeySettings");
+  if (passkeySettings) passkeySettings.hidden = !window.technestusPasskeyAllowed?.();
   page = 'dashboard';
 
   hideLogin();
@@ -265,6 +272,10 @@ async function activateUser(user) {
 }
 
 async function logout() {
+  window.technestusCancelPasskey?.();
+  signInMethod = null;
+  const passkeySettings = document.getElementById("erpPasskeySettings");
+  if (passkeySettings) passkeySettings.hidden = true;
   window.technestusResetChat?.();
   window.technestusResetForecast?.();
   window.technestusResetHatchOrders?.();

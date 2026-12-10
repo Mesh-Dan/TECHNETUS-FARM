@@ -254,12 +254,12 @@ main h3 {
     <h1>TECHNESTUS FARM ERP</h1>
     <small>Possibilities Ahead · Poultry & Hatchery Management</small>
   </div>
-</div><div><span id="cloudStatus">Not connected</span><button class="secondary" onclick="logout()">Sign out</button> <button class="secondary" onclick="changePassword()">Change password</button> &nbsp; <small id="connection">Local-first · Offline ready</small> &nbsp; <button class="secondary" onclick="backup()">Backup</button></div></header>
+</div><div><span id="cloudStatus">Not connected</span><button class="secondary" onclick="logout()">Sign out</button> <button class="secondary" onclick="changePassword()">Change password</button> <button type="button" class="secondary" id="erpPasskeySettings" hidden>Manage passkeys</button> &nbsp; <small id="connection">Local-first · Offline ready</small> &nbsp; <button class="secondary" onclick="backup()">Backup</button></div></header>
 <div id="authGate"><div class="authbox">
   <div style="text-align:center">
     <img src="/images/technestus-logo.jpeg" alt="Technestus Logo" style="width:100px;height:100px;object-fit:contain">
     <h2>TECHNESTUS FARM ERP</h2>
-  </div><p>Secure team access · Possibilities Ahead</p><div id="authInfo"></div><form id="loginForm" autocomplete="off" onsubmit="login(event)"><label for="erpSignInEmail">Your email</label><input id="erpSignInEmail" name="email" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" readonly required><label for="erpSignInPassword">Password</label><input id="erpSignInPassword" name="password" type="password" autocomplete="off" readonly required><button type="submit">Sign in</button></form><p id="authError" class="error"></p><p style="font-size:12px">Use your own account. Sign in again whenever you refresh or reopen the ERP. An administrator must create your account.</p></div></div><div class="layout"><aside><nav id="nav"></nav>
+  </div><p>Secure team access · Possibilities Ahead</p><div id="authInfo"></div><form id="loginForm" autocomplete="off" onsubmit="login(event)"><label for="erpSignInEmail">Your email</label><input id="erpSignInEmail" name="email" type="email" autocomplete="off" spellcheck="false" autocapitalize="none" readonly required><label for="erpSignInPassword">Password</label><input id="erpSignInPassword" name="password" type="password" autocomplete="off" readonly required><button type="submit">Sign in</button></form><button type="button" class="secondary" id="erpPasskeyLogin" hidden>Sign in with a passkey</button><p id="erpPasskeyHint" hidden style="font-size:12px">Use your phone’s fingerprint or screen lock after setting up a passkey.</p><p id="authError" role="alert" class="error"></p><p style="font-size:12px">Use your own account. Sign in again whenever you refresh or reopen the ERP. An administrator must create your account.</p></div></div><div class="layout"><aside><nav id="nav"></nav>
 <div id="erp-dova-credit" class="noprint" hidden>
   <img src="./images/dova-logo.webp" width="56" height="56" alt="" loading="lazy">
   <div>
@@ -270,7 +270,7 @@ main h3 {
 </div></aside><div id="tn-standard-letterhead"></div><main id="main"></main></div><div class="modal" id="modal"><div class="dialog"><div class="dialogtop"><h3 id="mtitle"></h3><button class="secondary" onclick="closeModal()">✕</button></div><div id="mbody"></div></div></div>
 
 <script src="./print-letterhead.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="./cloud-config.js"></script>
 <script src="./cloud.js"></script><script>
 const ERP_AUTO_BATCH_NUMBERS=location.hostname==='technetus-farm.vercel.app'||(location.hostname==='localhost'&&window.TECHNESTUS_TEST_NUMBERING===true);
@@ -1466,6 +1466,7 @@ if (currentDay >= 8 && currentDay <= 14) {
 <script src="./folder-nav.js"></script>
 <script src="./service-contracts.js"></script>
 <script src="./service-contracts-erp.js"></script>
+<script src="./erp-passkeys.js"></script>
 <script>init();</script>
 </body>
 </html>
