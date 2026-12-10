@@ -76,6 +76,7 @@ function hatchPage(main){
    const actions=[e&&canView('eggs')?btn(e.id,'source','Open egg batch'):'',
      write&&dateOK(h.setDate)&&h.setDate<=day&&(!complete(h)||dateOK(h.actualTransferDate))?btn(h.id,'transfer',h.actualTransferDate?'Edit transfer':'Record transfer'):'',
      write&&dateOK(h.setDate)&&h.setDate<=day?btn(h.id,'result',dateOK(h.actualHatchDate)?'Edit hatch result':'Confirm hatch result',''):'',
+     write&&canView('brooding')&&dateOK(h.actualHatchDate)&&window.technestusCorrectHatchAvailable?btn(h.id,'correct','Correct hatch count'):'',
      write?btn(h.id,'edit',!h.eggBatchId?'Edit / link':'Edit setting'):'',
      write?btn(h.id,'delete','Delete','danger'):''].filter(Boolean).join(' ');
    const pendingMonth=complete(h)&&!dateOK(h.actualHatchDate)?'Not recorded (older record)':'—';
@@ -215,6 +216,7 @@ function controller(main){
    }
    if(a==='new')return page==='hatches'?openHatch():newRecord(page);
    if(a==='set')return openHatch(null,id);
+   if(a==='correct')return window.technestusOpenHatchCorrection?.(id);
    if(a==='result'||a==='transfer'){
      const h=page==='hatches'&&db.hatches.find(h=>h.id===id);
      if(h)return openHatch(h,null,a);

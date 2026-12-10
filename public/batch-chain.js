@@ -117,10 +117,10 @@ function draw(){
   } else if(m==='brooding'){
     const rows=[...db.brooding].reverse().filter(r=>r.chainHatchId).map(r=>{
       const from=find('hatches',r.chainHatchId);
-      return '<tr>'+td(r.batch)+td(from?.batch||r.chainHatchId)+td(r.location)+td(fmt(r.current))+td(cash(r.chainInitialCost))+
+      return '<tr>'+td(r.batch)+td(from?.batch||r.chainHatchId)+td(valid(from?.actualHatchDate)?fmt(from.hatched):'—')+td(r.location)+td(fmt(r.current))+td(cash(r.chainInitialCost))+
         '<td>'+(num(r.current)>0&&writeAble(m)?action('Move to Bird Stock','move',r.id):'')+'</td></tr>';
     }).join('');
-    contents=list(['Brooding batch','Hatch batch','Location','Live in brooding','Cost carried in','Action'],rows);
+    contents=list(['Brooding batch','Hatch batch','Source chicks hatched','Location','Live in brooding','Cost carried in','Action'],rows);
     caption='Record feed, medication, other costs and live count in the Brooding record before moving chicks.';
   } else {
     const salesAllowed=canView('sales'), salesBy=new Map();
@@ -156,5 +156,6 @@ render=function(){
   if(area()&&canSee()){draw();void load();}
   return out;
 };
+window.addEventListener('technestus-hatch-corrected',()=>{state.time=0;state.generation++;state.busy=false;state.result=null;state.ready=false;if(area()&&canSee()){draw();void load(true);}});
 setInterval(()=>{if(area()&&canSee()&&!document.hidden&&!document.querySelector('#modal.show'))void load();},30000);
 })();
