@@ -561,6 +561,12 @@ async function queueDiff() {
     return false;
   }
   const c = changes[0];
+  const previous = farmSnapshot[c.module].find(r=>String(r.id)===String(c.id));
+  if (!c.deleted && window.TechnestusDuplicates && !window.TechnestusDuplicates.confirmSave(farmSnapshot,c.module,c.row,previous,confirm)) {
+    db = structuredClone(farmSnapshot);
+    setCloudStatus('Not saved: review the matching record');
+    return false;
+  }
   const key = farmRowKey(c.module,c.id);
   const epoch = farmEpoch;
   const prior = farmVersions.get(key) ?? null;
@@ -571,6 +577,12 @@ async function queueDiff() {
       p_module:c.module,p_record_id:String(c.id),p_payload:c.row,p_deleted:c.deleted,p_expected_version:prior
     });
     if (farmEpoch !== epoch || !sessionUser) return false;
+    if (error?.message?.startsWith('Duplicate check: ')) {
+      db = structuredClone(farmSnapshot);
+      setCloudStatus('Not saved: duplicate check');
+      alert(error.message.slice('Duplicate check: '.length));
+      return false;
+    }
     if (error && ['This month is closed','A supplier payment in a closed month','This supplier bill includes','This invoice link would','Use a valid posting date'].some(prefix=>error.message?.startsWith(prefix))) {
       db = structuredClone(farmSnapshot);
       setCloudStatus('Not saved: closed period');

@@ -48,7 +48,7 @@
       const {data,error}=await supabaseClient.rpc('technestus_reservation_change',{p_action:action,p_id:id,p_version:version??null,p_details:details??null,p_pickup:pickup??null});
       if(owner!==sessionUser?.id)return {message:'Your account changed.'};
       if(data?.status==='conflict')return {message:'This booking changed on another device. Close the form, refresh and reopen it.'};
-      if(error||data?.status!=='ok')return {message:errors.some(e=>error?.message?.startsWith(e))?error.message:cashError()};
+      if(error||data?.status!=='ok')return {message:(errors.some(e=>error?.message?.startsWith(e))||error?.message?.startsWith('Duplicate check: '))?error.message:cashError()};
       return data;
     }catch{return {message:cashError()};}
     finally{if(owner===sessionUser?.id)ui.writing=false;}
@@ -212,6 +212,8 @@
       e.preventDefault();if(owner!==sessionUser?.id)return;
       const x=read(),m=calc(x),err=f.querySelector('#shr-error');
       if(!x.customer||!x.date||!m||x.price<=0||m.own&&!x.stock)return err.textContent='Add a customer, pickup date, price, and valid chick quantities and costs.';
+      const similar=window.TechnestusDuplicates?.bookingMatch(ui.data.bookings,x,b.id);
+      if(!exists&&similar&&!confirm('Possible duplicate: an open reservation for the same customer, pickup date, quantity and price already exists (#'+similar.id+'). Continue only if it is a separate order.'))return;
       const r=await mutate(exists?'edit':'create',b.id,b.version,x);
       if(r.message)return err.textContent=r.message;
       closeModal();await load();
@@ -229,6 +231,10 @@
       e.preventDefault();if(owner!==sessionUser?.id)return;
       const n=f.elements.collected.valueAsNumber,err=f.querySelector('#shr-pickError');
       if(!Number.isFinite(n)||n<0)return err.textContent='Enter the actual amount collected, including 0 if unpaid.';
+      const signature=window.TechnestusDuplicates?.sale;
+      const candidate={customer:b.customer,date:f.elements.picked.value,quantity:b.quantity,total:Number(b.quantity)*Number(b.price)};
+      const related=signature&&signature(candidate)&&[...(db.sales||[]),...(db.invoices||[])].find(x=>signature(x)===signature(candidate));
+      if(related&&!confirm('Possible duplicate: a sale or invoice for this customer, pickup date, quantity and amount is already recorded. Continue only if it is a separate transaction.'))return;
       const r=await mutate('close',b.id,b.version,{pickupCash:n,paymentMethod:f.elements.method.value},f.elements.picked.value);
       if(r.message)return err.textContent=r.message;
       closeModal();
