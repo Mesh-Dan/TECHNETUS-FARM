@@ -1,0 +1,130 @@
+/* Technestus visuals are decorative; all operational content stays on solid surfaces. */
+#authGate {
+  background: radial-gradient(ellipse at 83% 18%, #496f37 0%, #203823 45%, #11271a 100%) !important;
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(12px, 3.5vw, 54px);
+}
+.tn-login-shell {
+  display: grid;
+  grid-template-columns: minmax(340px,.88fr) minmax(320px,1.12fr);
+  width: min(1100px,100%);
+  margin: auto;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid rgba(203,230,186,.36);
+  box-shadow: 0 26px 70px rgba(3,19,9,.38);
+  background: #fff;
+}
+#authGate .authbox {
+  width: 100%;
+  padding: clamp(25px,4.1vw,57px);
+  border: 0;
+  border-radius: 0;
+  margin: auto 0;
+}
+.tn-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 19px;
+}
+.tn-login-brand img {
+  width: 65px;
+  height: 65px;
+  object-fit: contain;
+  border: 1px solid #d2e7c8;
+  border-radius: 14px;
+}
+.tn-login-eyebrow {
+  display: block;
+  font-size: 11px;
+  color: #42653b;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  line-height: 1.45;
+}
+#authGate .tn-login-brand h2 {
+  margin: 3px 0 0;
+  font-size: clamp(21px, 2.8vw, 32px);
+  letter-spacing: -.04em;
+  line-height: 1.08;
+  color: #25351b;
+}
+#authGate .tn-login-lead {color:#42583b;margin:0 0 20px;font-size:14px}
+#authGate .tn-login-foot {font-size:12px;color:#536851;margin:13px 0 0}
+#authGate label {color:#31492d;font-size:13px;font-weight:700}
+#authGate input {min-height:44px}
+#authGate button[type=submit] {min-height:46px;margin-top:4px}
+#authGate #authError:empty {display:none}
+.tn-login-picture {
+  display: grid;
+  align-items: end;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  min-height: 505px;
+  background: #375b35;
+}
+.tn-login-picture picture,.tn-login-picture picture img,.tn-login-picture::before {
+  position:absolute;inset:0;width:100%;height:100%;
+}
+.tn-login-picture picture img {display:block;object-fit:cover;object-position:68% 54%}
+.tn-login-picture::before {
+  content:"";z-index:1;pointer-events:none;
+  background: linear-gradient(0deg, rgba(12,32,17,.96) 0%, rgba(21,44,18,.70) 22%, transparent 59%);
+}
+.tn-login-caption {z-index:2;padding:clamp(23px,4vw,48px);color:#fff;max-width:400px}
+.tn-login-caption strong {display:block;font-size:clamp(27px,4vw,51px);line-height:.98;letter-spacing:-.05em}
+.tn-login-caption .tn-login-eyebrow {color:#ffe26b;margin-bottom:11px}
+.tn-login-caption::after {display:block;content:"";width:48px;height:4px;background:#ffd93d;border-radius:5px;margin-top:16px}
+.layout {background-color:#f5fbef}
+#authGate[style*="display: none"] + .layout {
+  background-image: linear-gradient(145deg, rgba(245,251,239,.98) 18%, rgba(245,251,239,.96) 62%, rgba(244,251,237,.91) 100%), url("./images/technestus-dashboard.webp");
+  background-size: cover;
+  background-position: center, right top;
+}
+.layout main {min-width:0}
+.farm-welcome {
+  align-items:flex-end;
+  border-radius:19px;
+  border-bottom:4px solid #ffd93d;
+  background-color:#253d22;
+  background-image:linear-gradient(90deg,#182d1bea 0%,#1c3424d9 35%,#1b342848 69%,#10261916 100%),url("./images/technestus-dashboard.webp");
+  background-position:center, 55% 53%;
+  background-size:cover;
+  min-height:194px;
+  padding:clamp(18px,3.5vw,38px);
+  box-shadow:0 7px 18px #203c2821;
+  color:#fff;
+}
+main .farm-welcome h2 {color:#fff !important;font-size:clamp(26px,4vw,45px);letter-spacing:-.035em;line-height:1.07;margin:4px 0 5px}
+.farm-welcome .muted {color:#f2f9ea}
+.farm-welcome .tn-login-eyebrow {color:#ffe26b}
+.farm-welcome button.secondary {background:#f4fbec !important;color:#26391e !important;flex:none}
+@media(max-width:760px) {
+  #authGate {padding:12px}
+  .tn-login-shell {grid-template-columns:minmax(0,1fr);max-width:480px;border-radius:19px}
+  .tn-login-picture {grid-row:1;min-height:clamp(138px,26svh,189px)}
+  .tn-login-picture picture img {object-position:59% 61%}
+  .tn-login-caption {padding:15px 21px}
+  .tn-login-caption strong {font-size:25px}
+  .tn-login-caption .tn-login-eyebrow {margin-bottom:4px}
+  .tn-login-caption::after {margin-top:8px;width:35px;height:3px}
+  #authGate .authbox {padding:21px}
+  .tn-login-brand {gap:11px;margin-bottom:12px}
+  .tn-login-brand img {width:52px;height:52px}
+  .farm-welcome {align-items:flex-start;justify-content:flex-end;flex-direction:column;min-height:157px;background-image:linear-gradient(90deg,#152a1cf0 0%,#112d1b93 75%,#112d1b60 100%),url("./images/technestus-dashboard.webp");gap:10px}
+  .farm-welcome button.secondary {padding:7px 10px;font-size:12px}
+}
+@media (forced-colors:active) {
+  #authGate,.layout,#authGate[style*="display: none"] + .layout,.farm-welcome {background:Canvas !important;color:CanvasText !important}
+  main .farm-welcome h2,.farm-welcome .muted,.farm-welcome .tn-login-eyebrow,.tn-login-caption,.tn-login-caption .tn-login-eyebrow {color:CanvasText !important}
+  .tn-login-picture {background:Canvas}
+  .tn-login-picture picture,.tn-login-picture::before {display:none}
+}
+@media print {
+  .layout,#authGate[style*="display: none"] + .layout,.farm-welcome,#authGate {background:none !important;box-shadow:none !important}
+}
