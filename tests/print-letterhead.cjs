@@ -32,6 +32,8 @@ const ctx = vm.createContext({
 });
 vm.runInContext(fs.readFileSync(root + 'print-letterhead.js', 'utf8'), ctx);
 const {window: w} = ctx;
+vm.runInContext(fs.readFileSync(root + 'investor-repayments.js', 'utf8'), ctx);
+ctx.TechnestusInvestorRepayments = w.TechnestusInvestorRepayments;
 const expectSingleLogo = content => {
   assert.equal(content.split(logo).length - 1, 1);
   assert.match(content, /Technestus Investment Farm/);
@@ -47,8 +49,9 @@ assert.match(ctx.document.head.css, /body:has\(#modal\.show \.doc\) > \.layout/)
 assert.match(ctx.document.head.css, /@media print/);
 
 ctx.db = {
-  investments: [{id:1, agreementId:'AGR-TEST', investorId:'TEST'}],
-  repayments: [{id:1, agreementId:'AGR-TEST', paymentId:'REPAY-TEST'}],
+  investments: [{id:1, agreementId:'AGR-TEST', investorId:'TEST', totalPayable:11000, outstanding:1000}],
+  repayments: [{id:1, agreementId:'AGR-TEST', paymentId:'REPAY-TEST', amount:2000, date:'2026-12-08'},
+    {id:2, agreementId:'AGR-TEST', paymentId:'REPAY-LATER', amount:8000, date:'2026-12-09'}],
   investors: [{investorId:'TEST', name:'Fixture Investor'}],
   eggs: [{id:12,batch:'EGG-TEST'}],
   hatches: [{id:1,batch:'BATCH-TEST',eggBatchId:12,eggsSet:100,hatched:85}],
@@ -66,6 +69,10 @@ for (const [key, marker] of [
   const output = captures.pop();
   expectSingleLogo(output);
   assert.ok(output.indexOf(logo) < output.indexOf(marker));
+  if (key === 'printRepaymentAcknowledgement') {
+    assert.match(output, /Balance after this payment[\s\S]*?KSh 9,000.00/);
+    assert.match(output, /Current Agreement Balance[\s\S]*?KSh 1,000.00/);
+  }
   if (key === 'printHatchReport') assert.match(output,/EGG-TEST/);
   if (key === 'printFarmFinancialReport') {
     assert.match(output, /<col class="tb-money"><col class="tb-money">/);
