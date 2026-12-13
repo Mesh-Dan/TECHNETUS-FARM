@@ -94,7 +94,8 @@
       if(error||!data)throw Error('detail unavailable');
       const status=data.new_value?.stage??data.new_value?.status;
       const prior=data.old_value?.stage??data.old_value?.status;
-      const summary=row.action==='delete'?'Deleted from active records; the previous values are retained in this history.':
+      const cleanup=data.new_value?.testCleanup?.reason;
+      const summary=row.action==='delete'?(typeof cleanup==='string'?'Test entry removed. Reason: '+cleanup:'Deleted from active records; the previous values are retained in this history.'):
         status==='cancelled'&&prior!==status?'Cancelled. This record stays visible in the audit trail.':'';
       detail.innerHTML='<p><strong>'+secure(modules[row.module]||row.module)+'</strong> · '+secure(row.record_id)+'</p><p>'+secure(actions[row.action]||row.action)+' by '+secure(row.actorName)+' · '+secure(toNairobi(row.occurred_at))+' EAT</p>'+
         (summary?'<p class="note">'+secure(summary)+'</p>':'')+displayChange(data.old_value,data.new_value,row.action)+
