@@ -40,7 +40,7 @@ function paint(showPage=false){
  let p=document.getElementById('tfa-dashboard');
  const header=document.querySelector('#todayPriorities')??document.querySelector('#main .head');
  if(!header)return;
- if(!p){p=document.createElement('section');p.id='tfa-dashboard';p.className='panel tfa noprint';header.after(p);}
+ if(!p){p=document.createElement('section');p.id='tfa-dashboard';p.className='panel tfa noprint';const slot=document.querySelector('[data-fd-alerts]');if(slot)slot.append(p);else header.after(p);}
  const score=data?A.evaluate(data):null;
  p.innerHTML='<h3>Farm Alerts</h3>'+(problem?
  '<p role="status">Alerts are not current. Open Farm Alerts to refresh.</p>':score?

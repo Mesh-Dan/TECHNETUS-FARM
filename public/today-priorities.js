@@ -94,7 +94,7 @@
     const wrapper=document.querySelector('#main .head');
     if(!wrapper||!sessionUser)return;
     let panel=document.getElementById('todayPriorities');
-    if(!panel){panel=document.createElement('section');panel.id='todayPriorities';panel.className='panel noprint';panel.setAttribute('aria-labelledby','tp-title');wrapper.after(panel);}
+    if(!panel){panel=document.createElement('section');panel.id='todayPriorities';panel.className='panel noprint';panel.setAttribute('aria-labelledby','tp-title');const slot=document.querySelector('[data-fd-priorities]');if(slot)slot.append(panel);else wrapper.after(panel);}
     const today=day(),horizon=add(today,7), sales=canView('sales'), farm=canView('birds'), hatch=canView('hatches');
     const payments=(canView('invoices')&&sales&&canView('receipts'))||canView('payables')||canView('investments');
     const farmReady=!!farmSnapshot;

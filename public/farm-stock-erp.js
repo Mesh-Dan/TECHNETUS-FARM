@@ -17,7 +17,7 @@ async function rpc(method){
 }
 render=function(){
  if(page!==route||owner!==sessionUser?.id||!allowed())window.technestusResetFarmStock();
- if(page!==route){const r=oldRender();if(allowed()&&page==='dashboard'){const b=button();b.classList.add('secondary');document.querySelector('#main .head')?.append(b);}return r;}
+ if(page!==route){const r=oldRender();if(allowed()&&page==='dashboard'&&!document.querySelector('.fd-home')){const b=button();b.classList.add('secondary');document.querySelector('#main .head')?.append(b);}return r;}
  if(!allowed()){page='dashboard';return oldRender();}
  nav();
  if(!dispose){owner=sessionUser.id;dispose=window.TechnestusFarmStock.mount(document.getElementById('main'),{
