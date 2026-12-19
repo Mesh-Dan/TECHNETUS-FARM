@@ -281,6 +281,7 @@ async function logout() {
   window.technestusResetForecast?.();
   window.technestusResetHatchOrders?.();
   window.technestusResetLayers?.();
+  window.technestusResetFarmStock?.();
   window.technestusResetBatchSales?.();
   window.technestusResetBatchBudget?.();
   sessionUser = null;

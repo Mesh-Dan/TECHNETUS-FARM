@@ -1,0 +1,37 @@
+.fs-root .fs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.fs-root .fs-actions label{display:flex;align-items:center;gap:6px;margin:0}
+.fs-root .fs-actions input{width:auto}
+#farm-stock-print{padding:18px;background:#fff;border:1px solid #cfe7bf;border-radius:11px;color:#25351b;line-height:1.45}
+#farm-stock-print h3{margin:16px 0 6px}
+#farm-stock-print p{margin:7px 0}
+#farm-stock-print .fs-letterhead{display:flex;align-items:center;gap:12px;padding-bottom:10px;margin-bottom:14px;border-bottom:3px solid #ffd93d}
+#farm-stock-print .fs-letterhead img{object-fit:contain;flex:none}
+#farm-stock-print .fs-letterhead strong,#farm-stock-print .fs-letterhead span{display:block}
+#farm-stock-print .fs-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr));gap:8px;margin:8px 0}
+#farm-stock-print .fs-summary div{border:1px solid #cfe7bf;border-radius:8px;padding:8px}
+#farm-stock-print .fs-summary strong{display:block;font-size:20px}
+#farm-stock-print .fs-summary small{font-size:11px;color:inherit}
+#farm-stock-print .fs-scroll{max-width:100%;overflow:auto}
+#farm-stock-print table{width:100%;border-collapse:collapse;min-width:540px}
+#farm-stock-print th,#farm-stock-print td{text-align:left;overflow-wrap:anywhere;padding:5px;border-bottom:1px solid #dbe7d1}
+#farm-stock-print .fs-notes{padding:8px 12px;background:#fff8dd;margin-top:12px}
+#farm-stock-print .fs-notes h3{margin:4px 0}
+@media(max-width:550px){#farm-stock-print{padding:12px}.fs-root .fs-actions label{width:100%}#farm-stock-print .fs-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{
+ @page{margin:12mm}
+ body:has(#farm-stock-print)>header,body:has(#farm-stock-print)>#authGate,body:has(#farm-stock-print)>#modal,
+ body:has(#farm-stock-print) .layout>aside,body:has(#farm-stock-print) #tn-standard-letterhead,.fs-root .fs-actions,
+ #farm-stock-print.fs-only-summary .fs-batches{display:none!important}
+ body:has(#farm-stock-print),body:has(#farm-stock-print) .layout,body:has(#farm-stock-print) main,#farm-stock-print{display:block!important;background:white!important;box-shadow:none!important;color:#25351b!important;margin:0!important;padding:0!important;width:100%!important;max-width:none!important;min-height:0!important;border:0!important}
+ body:has(#farm-stock-print)::before{display:none!important}
+ #farm-stock-print{font:10pt/1.35 Arial,sans-serif}
+ #farm-stock-print .fs-letterhead{break-after:avoid}
+ #farm-stock-print h3{break-after:avoid}
+ #farm-stock-print .fs-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #farm-stock-print .fs-summary div,#farm-stock-print tr{break-inside:avoid}
+ #farm-stock-print .fs-summary strong{font-size:14pt}
+ #farm-stock-print .fs-scroll{overflow:visible}
+ #farm-stock-print table{min-width:0;table-layout:auto}
+ #farm-stock-print thead{display:table-header-group}
+ #farm-stock-print th,#farm-stock-print td{font-size:9pt}
+}
