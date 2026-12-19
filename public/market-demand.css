@@ -1,0 +1,9 @@
+.md-root .md-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end;gap:12px;margin:12px 0}
+.md-root .md-controls input,.md-root .md-controls select{margin-top:4px}
+.md-root .md-controls label{margin:0}
+.md-root .md-scenario{margin-top:16px}
+.md-root .md-loss{color:#a22b22;font-weight:700}
+.md-root [data-md-result]{padding:12px;background:#f5fbef;border-radius:7px;line-height:1.55}
+.md-root .scroll{max-width:100%;margin-bottom:12px}
+.md-root .cards .card{margin:0}
+.md-root .md-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
