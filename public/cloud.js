@@ -280,6 +280,7 @@ async function logout() {
   window.technestusResetChat?.();
   window.technestusResetForecast?.();
   window.technestusResetHatchOrders?.();
+  window.technestusResetLayers?.();
   window.technestusResetBatchSales?.();
   window.technestusResetBatchBudget?.();
   sessionUser = null;

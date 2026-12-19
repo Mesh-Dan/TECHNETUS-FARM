@@ -1,0 +1,12 @@
+.lr-root .lr-fields,.lr-root .lr-origin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.lr-root .lr-fields label{margin:0;min-width:0}
+.lr-root .lr-fields input,.lr-root .lr-fields select,.lr-root .lr-fields textarea{margin-top:4px}
+.lr-root .lr-wide{grid-column:1/-1}
+.lr-root [hidden]{display:none!important}
+.lr-root .lr-confirm{display:flex;gap:8px;align-items:flex-start;line-height:1.5}
+.lr-root .lr-confirm input{width:auto}
+.lr-root summary{font-weight:700;cursor:pointer}
+.lr-root .lr-origin dt{font-weight:700}.lr-root .lr-origin dd{margin:3px 0 0;overflow-wrap:anywhere}
+.lr-root .lr-cards .card{margin:0;min-width:0}.lr-root .lr-cards strong{overflow-wrap:anywhere}
+.lr-root .scroll{max-width:100%}.lr-root button[data-layer-back]{margin-bottom:12px}
+@media(max-width:520px){.lr-root .lr-fields{grid-template-columns:minmax(0,1fr)}}
