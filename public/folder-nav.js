@@ -3,12 +3,12 @@
  const folders=[
   {key:'farm',title:'Farm & Hatchery',items:['incubators','eggs','hatches','brooding','birds','layers','feeding','farm-alerts','mortality','hatch-orders']},
   {key:'sales',title:'Sales & Customers',items:['customers','sales','market-demand','invoices','receipts']},
-  {key:'money',title:'Accounting & Cash',items:['accounting','expenses','payables','journals','cash-forecast','asset-targets','month-end']},
+  {key:'money',title:'Accounting & Cash',items:['accounting','expenses','payables','journals','cash-forecast','sacco-growth','asset-targets','month-end']},
   {key:'funding',title:'Investors & Funding',items:['investors','investments','repayments']},
   {key:'reports',title:'Reports & Analysis',items:['farm-stock-summary','reports','analytics','batch-sales','batch-budget']},
   {key:'team',title:'Team & Settings',items:['communication','users','audit','settings']}
  ];
- const labels={
+ const labels={'sacco-growth':'SACCO & Growth',
   dashboard:'Dashboard',incubators:'Incubators',eggs:'Egg batches',hatches:'Hatchery',brooding:'Brooding',birds:'Bird stock',layers:'Layers','farm-alerts':'Farm Alerts',feeding:'Feeding',mortality:'Mortality','hatch-orders':'Hatch-to-Orders Planner',
   customers:'Customers',sales:'Sales','market-demand':'Market Demand',invoices:'Invoices',receipts:'Receipts',accounting:'Accounting',expenses:'Expenses',payables:'Supplier bills',journals:'Journal entries',
   'asset-targets':'Asset Purchase Targets','cash-forecast':'Weekly Cash Forecast','month-end':'Month-End Close',investors:'Investors',investments:'Agreements',repayments:'Repayments',reports:'Reports','farm-stock-summary':'Farm Stock Summary',
@@ -17,7 +17,7 @@
  const clean=x=>String(x??'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const aliases=new Map(Object.entries(labels).map(([key,v])=>[clean(v),key]));
  for(const [alias,key] of [['bird inventory','birds'],['incubation hatching','hatches'],['data settings','settings'],['users permissions','users'],['financial reports','reports']])if(!aliases.has(alias))aliases.set(alias,key);
- const searchWords={
+ const searchWords={'sacco-growth':'savings contributions loan review',
   birds:'chicks broilers inventory live birds','farm-alerts':'feed reorder runout laying targets',layers:'laying hens eggs egg production layer flock pullets supplier hatch','farm-stock-summary':'inventory stock print download eggs hatchery layers report pdf csv',feeding:'feed stock purchases usage chick mash growers mash',eggs:'fertile eggs egg purchases',hatches:'hatching incubation',
   sales:'reservations bookings orders pickups payments quotations','market-demand':'market demand forecast sales shortages sourcing margin age breed',customers:'customer list',invoices:'billing',
   'batch-sales':'batch traceability chick sales batch profit margins', 'batch-budget':'budgets costs expenses variance',
