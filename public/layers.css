@@ -10,3 +10,4 @@
 .lr-root .lr-cards .card{margin:0;min-width:0}.lr-root .lr-cards strong{overflow-wrap:anywhere}
 .lr-root .scroll{max-width:100%}.lr-root button[data-layer-back]{margin-bottom:12px}
 @media(max-width:520px){.lr-root .lr-fields{grid-template-columns:minmax(0,1fr)}}
+.lr-root .lr-sync{margin:.6rem 0;font-weight:650}.lr-root .lr-sync-list{padding-left:1.2rem;margin:.4rem 0}.lr-root .lr-sync-list li{margin:.45rem 0}.lr-root [data-layer-outbox] button{min-height:38px}.lr-root form button[type=submit]{min-height:44px}

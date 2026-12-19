@@ -1,0 +1,12 @@
+.tfa-status{display:grid;gap:.2rem;margin:.5rem 0;padding:.65rem .8rem;border-inline-start:4px solid #4f8a3d;background:#f5fbef;border-radius:.35rem}
+.tfa-warning,.tfa-urgent{background:#fff6df;border-color:#aa5d0e}
+.tfa-urgent{background:#fff1f1;border-color:#ad2828}
+.tfa-review,.tfa-none{background:#f5f5f3;border-color:#777}
+.tfa-flock{padding:.45rem 0;border-bottom:1px solid #ddebd6}
+.tfa-flock:last-child{border-bottom:none}
+.tfa-flock summary{cursor:pointer;width:max-content;max-width:100%;padding:.55rem .2rem;color:#25351b}
+.tfa-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:.55rem;margin:.55rem 0;max-width:40rem}
+.tfa-fields label{min-width:0}
+.tfa-fields input{width:100%;min-width:0}
+.tfa-buttons{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.65rem}
+@media(max-width:480px){.tfa-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.tfa-fields button{justify-self:start}}
