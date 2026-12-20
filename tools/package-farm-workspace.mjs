@@ -67,6 +67,7 @@ export async function buildFarmWorkspace(source, output, env = process.env) {
     }
     const name = basename(rel);
     if (!node.isFile()) throw Error('A compiled asset is not a regular file: ' + rel);
+    if (name === 'sacco-growth.js') return;
     if (skipAsset(name) || name.startsWith('.') || name.endsWith('.map')) return;
     if (rel === 'cloud-config.js') return writeFile(outFile, await compiledConfig(s));
     if (rel === 'customer-portal-origin.js') return writeFile(outFile, 'window.TECHNESTUS_CUSTOMER_PORTAL_URL = null;\n');
@@ -75,6 +76,7 @@ export async function buildFarmWorkspace(source, output, env = process.env) {
     let data = await readFile(inFile,'utf8');
     data = data.replaceAll(prodHost,s.host).replaceAll('Technestus Investment Farm',s.name);
     if (rel === 'index.html') {
+      data = data.replace(/<script src="\.\/sacco-growth\.js"><\/script>\s*/g, '');
       if (!data.includes('<head>')) throw Error('The ERP entry point is missing its expected <head>.');
       data = data.replace('<head>', `<head>\n  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' ${s.database} wss://${s.dbHost}; form-action 'none'">\n`);
       data = data.replace(/<title>[^<]*<\/title>/, `<title>${s.name} · Farm ERP</title>`);
